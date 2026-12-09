@@ -12,13 +12,20 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%}#c{pointer-events:none
 #panel h2{margin:0 0 4px}#panel table{width:100%;border-collapse:collapse}#panel td{padding:3px 2px}
 button{background:var(--bt);color:var(--ink);border:2px solid #0b0b12;border-radius:4px;font-weight:700;padding:4px 8px;margin:2px;cursor:pointer;font:inherit}
 button:hover{background:var(--acc);color:#fff}.box{border-top:1px solid #8884;margin-top:8px;padding-top:6px}
+#pause{position:fixed;inset:0;background:#05101cc0;display:none;align-items:center;justify-content:center;z-index:50}
+#pause .pb{background:var(--panel);color:var(--ink);border:4px solid #0b0b12;box-shadow:6px 6px 0 #0b0b12;border-radius:8px;padding:18px 24px;min-width:260px;text-align:center}
+#pause h1{margin:0 0 10px}#pause button{display:block;width:100%;margin:6px 0;padding:8px}#pause .ctl{text-align:left;font-size:13px;line-height:1.5;margin-top:8px;display:none}
 </style></head><body>
-<canvas id="gl"></canvas><canvas id="c"></canvas><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><div id="hud"></div><div id="msg"></div><div id="panel"></div>
+<canvas id="gl"></canvas><canvas id="c"></canvas><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><div id="hud"></div><div id="msg"></div><div id="panel"></div><div id="pause"><div class="pb"><h1>⏸ Paused</h1><button onclick="unpause()">Resume</button><button onclick="const c=document.querySelector('#pause .ctl');c.style.display=c.style.display=='block'?'none':'block'">Controls</button><div class="ctl">W/S raise and lower sail · A/D steer<br>Space fire cannons · F fish · R patch hull<br>E dock, talk, shop or forage · B go ashore / board<br>Q walk the deck · mouse to look<br>Esc pause</div></div></div>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d'),hud=document.getElementById('hud'),mg=document.getElementById('msg'),pn=document.getElementById('panel');
 let vw,vh;function rs(){vw=cv.width=innerWidth;vh=cv.height=innerHeight}addEventListener('resize',rs);rs();
-const K={};
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(e.repeat)return;if(k=='e')act();if(k=='f')fish();if(k=='b')ride();if(k==' ')fire();if(k=='r')patch();if(k=='q')deck();if(k.startsWith('arrow')||k==' ')e.preventDefault()});
+const K={};let PAUSED=0,ownExit=0;
+/* Esc pause menu (clutchmuffin): stops the game until Resume (or Esc again). Esc with a shop open just closes the shop */
+function pause(){if(PAUSED)return;PAUSED=1;for(const k in K)K[k]=0;document.getElementById('pause').style.display='flex';if(document.pointerLockElement){ownExit=1;document.exitPointerLock()}}
+function unpause(){PAUSED=0;document.getElementById('pause').style.display='none';last=performance.now();try{document.body.requestPointerLock()}catch(_){}}
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement){if(ownExit)ownExit=0;else if(!cur&&!PAUSED)pause()}}); /* in Chrome, Esc only frees the mouse; treat that as Esc */
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k=='escape'){if(e.repeat)return;if(PAUSED)unpause();else if(cur){cur=null;yo=0;pn.style.display='none'}else pause();return}if(PAUSED)return;K[k]=1;if(e.repeat)return;if(k=='e')act();if(k=='f')fish();if(k=='b')ride();if(k==' ')fire();if(k=='r')patch();if(k=='q')deck();if(k.startsWith('arrow')||k==' ')e.preventDefault()});
 addEventListener('keyup',e=>K[e.key.toLowerCase()]=0);
 const WS=12000; /* clutchmuffin: a bigger sea (was 8000) */let sd=11;const R=()=>(sd=sd*16807%2147483647)/2147483647;
 const NM=['Port Rum','Skull Bay','Tortuga Cove','Gold Haven','Cutlass Point','Bonny Landing','Salt Hollow','Kraken Rest','Coral Reach','Windward Isle'];
@@ -32,7 +39,7 @@ function cl(cx,cy,n,pts){let c=0;for(let t=0;t<600&&c<n;t++){const r=340+R()*260
 cl(WS/2+700,WS/2,2,1);cl(2200,2200,3,1);cl(9900,2000,3,1);cl(2100,9700,2,1);cl(9800,9800,3,1);cl(6000,1500,2,1);[[10200,6800],[4900,11000],[1500,6000]].forEach(q=>mk(q[0],q[1],440+R()*180,1));
 for(let n=0;n<0;n++){const r=140+R()*140,x=r+150+R()*(WS-2*r-300),y=r+150+R()*(WS-2*r-300);
  if(isl.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+240))continue;mk(x,y,r)}
-isl.forEach((o,i)=>{if(o.pt){const a=i?R()*6.28:Math.PI;o.port={name:NM[PIc],up:PIc++%10,a,m:GOODS.map(()=>.6+R()*.9),offer:null};o.port.x=o.x+Math.cos(a)*(o.r+18);o.port.y=o.y+Math.sin(a)*(o.r+18)}});
+isl.forEach((o,i)=>{if(o.pt){const a=i?R()*6.28:Math.PI;o.port={name:NM[PIc],cz:PIc%2?null:PIc,up:PIc++%10,a,m:GOODS.map(()=>.6+R()*.9),offer:null};o.port.x=o.x+Math.cos(a)*(o.r+18);o.port.y=o.y+Math.sin(a)*(o.r+18)}});
 const ports=isl.filter(o=>o.port);
 const P={x:WS/2+100,y:WS/2,a:Math.PI,v:0,sail:0,t:0,hp:40,gold:50,food:10,cargo:[0,0,0,0],msn:null,fl:null,hit:0,lv:1,xp:0,mat:{t:0,c:0}};
 let cur=null,time=0;const M={l:0};
@@ -42,6 +49,16 @@ const UPC=[250,700,1600],UP=[{k:'sl',n:'Sailmaker',d:'Finer sails: +6% speed'},{
  {k:'rig',n:'Rigger',d:'Better rigging: turn 15% quicker'},{k:'arm',n:'Armourer',d:'Iron plating: take 10% less cannon damage'},{k:'smug',n:'Smuggler',d:'Quiet buyers: cargo sells for +10% everywhere'},
  {k:'herb',n:'Herbalist',d:'Know what to pick: +50% from foraging'}];
 const ul=k=>(P.up&&P.up[k])|0;
+/* boat customisation (clutchmuffin): a Boat Painter's yard on every other port, each with 2 looks you can only get there. Buy once, then put on or take off at any yard */
+const CZ=[{n:'Crimson sails',sl:'sail',v:0xb8341f,c:300,at:0},{n:'Gold trim',sl:'trim',v:0xf0c030,c:450,at:0},
+ {n:'Black sails',sl:'sail',v:0x26262c,c:400,at:2},{n:'Skull figurehead',sl:'fig',v:'skull',c:550,at:2},
+ {n:'Navy hull',sl:'hull',v:0x1f3a5a,c:400,at:4},{n:'Mermaid figurehead',sl:'fig',v:'mermaid',c:600,at:4},
+ {n:'White hull',sl:'hull',v:0xe2dccb,c:400,at:6},{n:'Royal blue flag',sl:'flag',v:0x2a4ab8,c:250,at:6},
+ {n:'Coral hull',sl:'hull',v:0xd0644f,c:450,at:8},{n:'Dragon figurehead',sl:'fig',v:'dragon',c:700,at:8}];
+const czOn=sl=>{const i=(P.cz||{})[sl];return i!=null?CZ[i].v:null};
+function czBuy(i){const c=CZ[i];if(P.gold<c.c)return msg('Not enough gold.');P.gold-=c.c;P.czo=P.czo||[];P.czo.push(i);czWear(i)}
+function czWear(i){P.cz=P.cz||{};P.cz[CZ[i].sl]=i;buildShip();msg(CZ[i].n+' fitted!');render()}
+function czOff(sl){if(P.cz)delete P.cz[sl];buildShip();render()}
 function upBuy(i){const u=UP[i],l=ul(u.k);if(l>=3)return msg('Fully upgraded.');if(P.gold<UPC[l])return msg('Not enough gold.');P.gold-=UPC[l];P.up=P.up||{};P.up[u.k]=l+1;msg(u.n+': '+u.d+' (level '+(l+1)+')');render()}
 function gen(k){if(k==='t'){if(P.gold<30)return msg('Not enough gold.');P.gold-=30;P.mat.t+=5}else if(k==='f'){if(P.gold<40)return msg('Not enough gold.');if(P.food+5>fcap())return msg('Food stores full.');P.gold-=40;P.food+=5}render()}
 const load=()=>P.cargo.reduce((a,b)=>a+b,0)+(P.msn?P.msn.n:0);
@@ -77,6 +94,9 @@ function deliver(){P.gold+=P.msn.rw;msg('Delivered! +'+P.msn.rw+' gold');xp(Math
 function upg(){const n=T[P.t+1];if(P.gold<n.c)return msg('Not enough gold.');P.gold-=n.c;P.t++;P.hp=n.hp;msg('You now sail a '+n.n+'!');render()}
 function render(){
  if(yo)return rYard();
+ if(cur&&cur.cz){const o=cur.cz,own=P.czo||[],w=P.cz||{},row=i=>{const c=CZ[i],on=w[c.sl]===i;return `<tr><td>${c.n}</td><td>`+(!own.includes(i)?`<button onclick="czBuy(${i})">Buy ${c.c}g</button>`:on?`<button onclick="czOff('${c.sl}')">Take off</button>`:`<button onclick="czWear(${i})">Put on</button>`)+'</td></tr>'};
+  const here=CZ.map((c,i)=>i).filter(i=>CZ[i].at===o.port.cz),mine=own.filter(i=>!here.includes(i));
+  pn.innerHTML=`<h2>🎨 Boat Painter, ${o.port.name}</h2><div>💰 ${P.gold}g</div><div class="box"><b>Only in ${o.port.name}</b><table>${here.map(row).join('')}</table></div>`+(mine.length?`<div class="box"><b>Yours from other islands</b><table>${mine.map(row).join('')}</table></div>`:'')+`<div class="box">Each part of the boat (sails, hull, trim, figurehead, flag) takes one look at a time. Other Boat Painters are in ${ports.filter(q=>q.port.cz!=null&&q!==o).map(q=>q.port.name).join(', ')}.</div>`;return}
  if(cur&&cur.gen){pn.innerHTML=`<h2>🏪 ${cur.name}</h2><div>💰 ${P.gold}g · 🍖 ${Math.floor(P.food)}/${fcap()} · 🪵 ${P.mat.t} timber</div><div class="box"><button onclick="gen('f')">5 rations (-40g)</button><button onclick="gen('t')">5 timber (-30g)</button></div><div class="box">No gold? Forage: driftwood and crates on the beach, coconuts and herbs inland (E).</div>`;return}
  const p=cur.port,t=T[P.t];let h=`<h2>⚓ ${p.name}</h2><div>💰 ${P.gold}g · 📦 ${load()}/${t.cap} · 🍖 ${Math.floor(P.food)}/${fcap()} · ❤ ${Math.ceil(P.hp)}/${t.hp}</div><div class="box"><b>Market</b><table>`;
  GOODS.forEach((q,i)=>{const b=Math.round(q[1]*p.m[i]*1.1),s=Math.round(q[1]*p.m[i]*.9);
@@ -86,11 +106,12 @@ function render(){
  else{const f=p.offer;h+=`Deliver ${f.n} ${GOODS[f.gi][0]} to ${f.d.port.name} for ${f.rw}g (cargo provided).<br><button onclick="accept()">Accept</button>`}
  {const u=UP[p.up],l=ul(u.k);h+=`</div><div class="box"><b>🏪 General store</b> (in every town)<br><button onclick="gen('f')">5 rations (-40g)</button><button onclick="gen('t')">5 timber (-30g)</button></div>`+
   `<div class="box"><b>⭐ ${u.n}</b> (only in ${p.name})<br>${u.d}. Level ${l}/3<br>`+(l<3?`<button onclick="upBuy(${p.up})">Upgrade (-${UPC[l]}g)</button>`:'Fully upgraded');}
+ if(p.cz!=null)h+=`</div><div class="box"><b>🎨 Boat Painter</b> (2 looks only found here)<br><button onclick="cur={cz:cur,bk:cur};render()">Customise your boat</button>`;
  h+='</div><div class="box"><b>Shipwright</b><br>';
  h+='<button onclick="yard()">Open shipyard</button> Build or rebuild your ship (Lv '+P.lv+')';
  h+='</div><div class="box"><button onclick="act()">Set sail (E)</button></div>';pn.innerHTML=h}
 function update(dt){
- time+=dt;forageTick();if(cur&&document.pointerLockElement)document.exitPointerLock();if(ON&&!cur)walk(dt);if(DK&&!ON&&!cur)walkDeck(dt);const t=T[P.t];
+ time+=dt;forageTick();if(cur&&document.pointerLockElement){ownExit=1;document.exitPointerLock()}if(ON&&!cur)walk(dt);if(DK&&!ON&&!cur)walkDeck(dt);const t=T[P.t];
  if(!cur&&!ON){
   if((!DK&&K.w)||K.arrowup)P.sail=Math.min(1,P.sail+dt*.8);if((!DK&&K.s)||K.arrowdown)P.sail=Math.max(0,P.sail-dt*1.2);
   /* sailing physics (clutchmuffin): the wheel turns the rudder bit by bit and it centres again when let go; the rudder only bites with water flowing past it,
@@ -166,7 +187,7 @@ const cam=new THREE.PerspectiveCamera(72,1,.5,2000);cam.rotation.order='YXZ';sc3
 function rz3(){rd.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rz3);rz3();
 sc3.add(new THREE.HemisphereLight(0xffffff,0x3a6f8a,.85));const sun=new THREE.DirectionalLight(0xfff2cc,.9);sun.position.set(300,500,200);sc3.add(sun);sc3.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc4=sun.shadow.camera;sc4.left=sc4.bottom=-160;sc4.right=sc4.top=160;sc4.near=1;sc4.far=1400;sun.shadow.bias=-.0004;sun.shadow.normalBias=.5;
 let LY=0,LP=0,drag=0;
-addEventListener('mousedown',e=>{if(!e.target.closest('#panel'))drag=1});addEventListener('mouseup',()=>drag=0);addEventListener('click',e=>{if(!cur&&!e.target.closest('#panel')&&document.body.requestPointerLock){try{document.body.requestPointerLock()}catch(_){}}});
+addEventListener('mousedown',e=>{if(!e.target.closest('#panel'))drag=1});addEventListener('mouseup',()=>drag=0);addEventListener('click',e=>{if(!cur&&!PAUSED&&!e.target.closest('#panel')&&document.body.requestPointerLock){try{document.body.requestPointerLock()}catch(_){}}});
 addEventListener('mousemove',e=>{if(!cur){if(ON)WY+=e.movementX*.006;else LY=DK?LY+e.movementX*.006:Math.max(-2.4,Math.min(2.4,LY+e.movementX*.006));LP=Math.max(-1.3,Math.min(1.3,LP-e.movementY*.004))}});
 const TG=new THREE.DataTexture(new Uint8Array([60,150,255]),3,1,THREE.LuminanceFormat);TG.minFilter=TG.magFilter=THREE.NearestFilter;TG.needsUpdate=true;
 const gm=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:0},o||{}));
@@ -189,7 +210,7 @@ function mkSails(g,mx,H,w,col,list){const bel=w*.08,ch=H*.5,cy=2+H*.5,co=new THR
  const tw=w*.7,th=H*.22,ty=2+H*.86,tp=new THREE.Mesh(sailGeo(tw,th,tw*.07),gm(col,{side:2}));tp.rotation.y=1.5708;tp.position.set(mx+.4,ty,0);g.add(tp);spar(g,mx+.4,ty+th/2+.1,tw*1.1);
  if(list){list.push(co);list.push(tp)}return co}
 function jib(g,a,b,c,col,bel){const ge=new THREE.BufferGeometry(),m=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,bel];ge.setAttribute('position',new THREE.Float32BufferAttribute([].concat(a,b,m,b,c,m,c,a,m),3));ge.computeVertexNormals();g.add(new THREE.Mesh(ge,gm(col,{side:2})))}
-function pirateHull(g,s,en){const hc=en?0x2a2a33:0x6b3f1c,tc=en?0x8a1a1a:0xe0a63a;
+function pirateHull(g,s,en){const hc=en?0x2a2a33:czOn('hull')??0x6b3f1c,tc=en?0x8a1a1a:czOn('trim')??0xe0a63a;
  g.add(ex(hs(s,1),4.4,-2.2,hc));g.add(ex(hs(s,.7),1.4,-3.6,0x3a2410));g.add(ex(hs(s,.95),.12,2.2,0xb8864a));
  g.add(ex(hs(s,1),1.5,2.3,hc,hs(s,.92)));g.add(ex(hs(s,1),.25,3.8,tc,hs(s,.92)));g.add(ex(hs(s,1.012),.35,.7,tc,hs(s,.99)))}
 function pirateDetails(g,s,t,en){const ms=[];if(en)for(let i=0;i<2;i++)ms.push([s*.7-i*s*1.3,16+s]);else for(let i=0;i<=t;i++)ms.push([s*.8-i*(s*1.5/Math.max(1,t)),12+s*1.2]);
@@ -203,7 +224,7 @@ function pirateDetails(g,s,t,en){const ms=[];if(en)for(let i=0;i<2;i++)ms.push([
  for(let k=0;k<3;k++)[-1,1].forEach(q=>{const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.3,.3),gm(0x15151a));p.position.set(-.4*s+k*.55*s,.9,q*(s*.8+.02));g.add(p)});
  ms.forEach((m,i)=>{const mx=m[0],top=m[1];[-1,1].forEach(q=>{rope(g,[mx,top-1.5,0],[mx,3.8,q*s*.75]);rope(g,[mx,top-1.5,0],[mx-2.5,3.8,q*s*.7]);rope(g,[mx,top-3,0],[mx+2.5,3.8,q*s*.72])});if(i<ms.length-1)rope(g,[mx,top,0],[ms[i+1][0],ms[i+1][1],0])});
  rope(g,[ms[0][0],ms[0][1]-1,0],[3.3*s,4.6+.38*s,0]);const L=ms[ms.length-1];rope(g,[L[0],L[1],0],[-1.1*s,3.8,0]);
- if(!en)sails.forEach(sl=>sl.material.color.setHex(0xd8c8a0));if(!en)sails.filter(q=>q.userData.main).forEach((sl,i)=>{const w=s*1.6,H2=10+s*1.2,b=sl.userData.bel,bz=(u,v)=>b*(1-u*u)*(1-.35*v*v);if(i==0){const k=skull(H2*.09,0x1a1208,0xd8c8a0);k.position.z=bz(0,0)-.12;sl.add(k)}
+ if(!en)sails.forEach(sl=>sl.material.color.setHex(czOn('sail')??0xd8c8a0));if(!en)sails.filter(q=>q.userData.main).forEach((sl,i)=>{const w=s*1.6,H2=10+s*1.2,b=sl.userData.bel,bz=(u,v)=>b*(1-u*u)*(1-.35*v*v);if(i==0){const k=skull(H2*.09,czOn('sail')===0x26262c?0xeee8d8:0x1a1208,czOn('sail')??0xd8c8a0);k.position.z=bz(0,0)-.12;sl.add(k)}
   const px=w*.26*(i%2?1:-1),py=-H2*.1,pt=new THREE.Mesh(new THREE.PlaneGeometry(w*.2,H2*.12),new THREE.MeshBasicMaterial({color:0x9a3b2b,side:2}));pt.position.set(px,py,bz(px/(w/2),py/(sl.userData.h/2))-.1);sl.add(pt)})}
 function sp(x,y,z,vx,vy,vz,col,l,gv,sz,gr){const p=PT.find(q=>!q.userData.on);if(!p)return;p.userData={on:1,t:0,l,vx,vy,vz,g:gv,sz,gr};p.material.color.setHex(col);p.position.set(x,y,z);p.scale.setScalar(sz);p.visible=true}
 function splash(x,z,n){const y=wv(x,z,time);for(let i=0;i<n;i++){const a=R()*6.28,v=6+R()*12;sp(x,y+.5,z,Math.cos(a)*v,14+R()*16,Math.sin(a)*v,0xdff4ff,.9,40,1,0)}}
@@ -281,6 +302,14 @@ function forage(){const o=FT.o;if(!o||!o.fg)return false;const q=o.fg.find(g=>Ma
  else{const n=Math.round(2*k);P.mat.t+=n;P.food=Math.min(fcap(),P.food+3*k);t='+'+n+' timber, +'+Math.round(3*k)+' rations'}
  q.t=time+90;q.m.visible=false;xp(2);msg('Foraged '+q.f.n+': '+t);return true}
 function forageTick(){isl.forEach(o=>(o.fg||[]).forEach(q=>{if(!q.m.visible&&q.t<=time)q.m.visible=true}))}
+/* the Boat Painter's yard: a slipway with a little boat on it, paint pots and the painter */
+function paintYard(G,o,ang){const x=Math.cos(ang)*o.r*.9,z=Math.sin(ang)*o.r*.9,g2=new THREE.Group();g2.position.set(x,5,z);g2.rotation.y=-ang;
+ const sl=new THREE.Mesh(new THREE.BoxGeometry(26,.6,12),gm(0x8a6a42));sl.position.y=.3;g2.add(sl);
+ for(let k=0;k<4;k++){const pst=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,7,6),gm(0x5a3414));pst.position.set(-9+k*6,3.5,k%2?5:-5);g2.add(pst)}
+ const hb=new THREE.Mesh(new THREE.BoxGeometry(14,3,5),gm(0x9a5a2a));hb.position.y=2.4;g2.add(hb);
+ [0xc9473a,0x2a4ab8,0xf0c030,0x26262c].forEach((c,k)=>{const pt=new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,1.4,10),gm(c));pt.position.set(-8+k*2.2,1.3,4.5);g2.add(pt)});
+ const sg=new THREE.Mesh(new THREE.BoxGeometry(.3,2.4,6),gm(0xf0d8a0));sg.position.set(0,6.5,-5);g2.add(sg);G.add(g2);BLD.push({x:o.x+x,z:o.y+z,r:8});
+ mkN(G,o,ang+.04,.8,0xd86a9a,'cust','Boat Painter',[])}
 function mkN(G,o,ang,d,col,type,name,lines){const g2=new THREE.Group(),x=Math.cos(ang)*o.r*d,z=Math.sin(ang)*o.r*d;g2.position.set(x,5,z);
  const b=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.1,2.6,8),gm(col));b.position.y=1.5;g2.add(b);
  const hd=new THREE.Mesh(new THREE.SphereGeometry(.8,8,6),gm(0xf0c8a0));hd.position.y=3.5;g2.add(hd);
@@ -306,6 +335,7 @@ function ride(){if(cur)return;
 function onFoot(){if(cur){cur=null;yo=0;pn.style.display='none';return}
  const n=NPCS.filter(q=>Math.hypot(q.x-FT.x,q.z-FT.z)<10).sort((a,b)=>Math.hypot(a.x-FT.x,a.z-FT.z)-Math.hypot(b.x-FT.x,b.z-FT.z))[0];
  if(n){if(n.type=='trade'){cur=n.o;if(!cur.port.offer)offer(cur);render();pn.style.display='block';return}
+  if(n.type=='cust'){cur={cz:n.o};render();pn.style.display='block';return}
   if(n.type=='gen'){cur={gen:1,name:n.name};render();pn.style.display='block';return}
   if(n.type=='tavern'){if(P.gold>=10){P.gold-=10;P.food=Math.min(fcap(),P.food+8);msg(n.name+': A hot meal for 10g! +8 rations');xp(2)}else msg(n.name+': No coin, no stew.');return}
   msg(n.name+': '+n.lines[Math.floor(R()*n.lines.length)]);M.l=5.5;xp(1);return}
@@ -348,6 +378,7 @@ isl.forEach((o,i)=>{const G=new THREE.Group();G.position.set(o.x,0,o.y);
   mkH(G,o,pa+.34*sc0,.78,28,15,0x7a4a22,0x3a200a);
   mkN(G,o,pa+.05*sc0,.9,0x2f6aa8,'trade','Harbour Master',L0);mkN(G,o,pa+.3*sc0,.9,0xb8341f,'tavern','Tavern Keeper',L0);
   mkN(G,o,pa-.2*sc0,.9,0x6a8f3a,'talk','Villager',L0);mkN(G,o,pa-.45*sc0,.9,0x8a5aa8,'talk','Fishwife',L0);mkN(G,o,pa+.55*sc0,.9,0xd9a441,'talk','Sailor',L0);mkN(G,o,pa-.65*sc0,.86,0x3a8a7a,'trade','Shopkeeper',L0);mkN(G,o,pa+.75*sc0,.86,0xc08a2a,'trade',UP[o.port.up].n,L0);
+  if(o.port.cz!=null)paintYard(G,o,pa-.9*sc0);
   for(let j=0;j<8;j++)mkH(G,o,pa+(j%2?1:-1)*(.2+Math.floor(j/2)*.16)*sc0,.62+(j%3)*.04,14+j%3*3,8+j%2*3,cs[(j+2)%5],rs2[(j+1)%4]); /* a second ring of houses further inland */
   for(let j=0;j<6;j++){const an=pa+(j-2.5)*.16*sc0,lp=new THREE.Group(),po=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,6,6),gm(0x2a2a2e)),lb=new THREE.Mesh(new THREE.SphereGeometry(.7,8,6),gm(0xffc34d,{emissive:0xffa11f}));po.position.y=3;lb.position.y=6.4;lp.add(po);lp.add(lb);lp.position.set(Math.cos(an)*o.r*.87,5,Math.sin(an)*o.r*.87);G.add(lp)}}
  else{const a2=i*1.1;for(let j=0;j<5;j++)mkH(G,o,a2+j*.3,.82,10+j%2*3,6+j%2*2,0xb89a5a,0x8a6a2a);mkN(G,o,a2+.38,.9,0x3a8a7a,'gen','Village trader',['Rations and timber, fair prices.']);
@@ -386,14 +417,19 @@ function buildShip(){while(SH.children.length)SH.remove(SH.children[0]);sails=[]
  pirateHull(SH,s,0);
  for(let i=0;i<=t;i++){const mx=s*.8-i*(s*1.5/Math.max(1,t)),H=10+s*1.2;
   const m=new THREE.Mesh(new THREE.CylinderGeometry(.4,.6,H,6),gm(0x3a200a));m.position.set(mx,2+H/2,0);SH.add(m);
-  mkSails(SH,mx,H,s*1.6,0xf6efdc,sails);if(i==0)jib(SH,[mx+1,2+H*.72,0],[3.2*s,4.6+.36*s,0],[s*1.55,4.9,0],0xeee4cc,s*.12);const cn=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.1,1.6,8),gm(0x5a3414));cn.position.set(mx,2+H+.5,0);SH.add(cn);
-  if(i==0){const fl=new THREE.Mesh(new THREE.PlaneGeometry(6,3.4),new THREE.MeshBasicMaterial({color:0x111111,side:2}));fl.position.set(mx,2+H+3.4,3.4);fl.rotation.y=1.5708;const sk2=new THREE.Mesh(new THREE.CircleGeometry(.8,12),new THREE.MeshBasicMaterial({color:0xffffff,side:2}));sk2.position.z=.05;fl.add(sk2);SH.add(fl)}}
+  mkSails(SH,mx,H,s*1.6,czOn('sail')??0xf6efdc,sails);if(i==0)jib(SH,[mx+1,2+H*.72,0],[3.2*s,4.6+.36*s,0],[s*1.55,4.9,0],czOn('sail')??0xeee4cc,s*.12);const cn=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.1,1.6,8),gm(0x5a3414));cn.position.set(mx,2+H+.5,0);SH.add(cn);
+  if(i==0){const fl=new THREE.Mesh(new THREE.PlaneGeometry(6,3.4),new THREE.MeshBasicMaterial({color:czOn('flag')??0x111111,side:2}));fl.position.set(mx,2+H+3.4,3.4);fl.rotation.y=1.5708;const sk2=new THREE.Mesh(new THREE.CircleGeometry(.8,12),new THREE.MeshBasicMaterial({color:0xffffff,side:2}));sk2.position.z=.05;fl.add(sk2);SH.add(fl)}}
  for(let k=0;k<=t+1;k++)[-1,1].forEach(q=>{const cnn=new THREE.Mesh(new THREE.CylinderGeometry(.45,.55,2.2,8),gm(0x222831));cnn.rotation.x=1.5708;cnn.position.set(s*1.2-k*s*.7,2.6,q*(s*.72+.5));SH.add(cnn)});
  [-1,1].forEach(q=>{const b=barrel(.9,1.8);b.position.set(-s*.55,3.25,q*s*.38);SH.add(b)});
  WH=new THREE.Group();WH.position.set(-s*.75,3.4,0);const rg=new THREE.Mesh(new THREE.TorusGeometry(2,.25,8,18),gm(0x7a4a22));rg.rotation.y=1.5708;WH.add(rg);[[.2,4,.2],[.2,.2,4]].forEach(d=>{const sp=new THREE.Mesh(new THREE.BoxGeometry(d[0],d[1],d[2]),gm(0x5a3414));WH.add(sp)});SH.add(WH);
  const ped=new THREE.Mesh(new THREE.CylinderGeometry(.5,.8,2.4,8),gm(0x5a3414));ped.position.set(-s*.75,3.3,0);SH.add(ped);
  [-1,1].forEach(q=>{const lt=new THREE.Mesh(new THREE.SphereGeometry(.7,8,6),gm(0xffc34d,{emissive:0xffa11f}));lt.position.set(-s*1.0,3.7,q*s*.7);SH.add(lt)});
- pirateDetails(SH,s,t,0);outline(SH)}
+ pirateDetails(SH,s,t,0);figure(SH,s);outline(SH)}
+function figure(g,s){const f=czOn('fig');if(!f)return;const q=new THREE.Group();q.position.set(s*1.78,3.2,0);q.rotation.z=-.5;
+ if(f==='skull'){const h=new THREE.Mesh(new THREE.SphereGeometry(1.1,10,8),gm(0xeee8d8));h.scale.set(1,1,.9);q.add(h);[-1,1].forEach(k=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.28,6,5),gm(0x111111));e.position.set(.9,.2,k*.4);q.add(e)});const j=new THREE.Mesh(new THREE.BoxGeometry(.8,.5,1),gm(0xeee8d8));j.position.set(.4,-.9,0);q.add(j)}
+ else if(f==='mermaid'){const b=new THREE.Mesh(new THREE.CylinderGeometry(.5,.35,2,8),gm(0xf0c8a0));b.position.y=.6;q.add(b);const hd=new THREE.Mesh(new THREE.SphereGeometry(.55,8,6),gm(0xf0c8a0));hd.position.y=1.9;q.add(hd);const hr=new THREE.Mesh(new THREE.SphereGeometry(.62,8,6,0,6.28,0,1.8),gm(0xc8541e));hr.position.set(-.1,2,0);q.add(hr);const tl=new THREE.Mesh(new THREE.ConeGeometry(.5,2.2,8),gm(0x2a9a8a));tl.position.y=-1.1;tl.rotation.z=3.14;q.add(tl)}
+ else{const nk=new THREE.Mesh(new THREE.CylinderGeometry(.45,.7,2.6,8),gm(0x2a7a3a));nk.position.y=.8;nk.rotation.z=-.4;q.add(nk);const hd=new THREE.Mesh(new THREE.BoxGeometry(1.8,.8,.9),gm(0x2a7a3a));hd.position.set(.9,2,0);q.add(hd);[-1,1].forEach(k=>{const hn=new THREE.Mesh(new THREE.ConeGeometry(.18,.9,5),gm(0xe8d8a0));hn.position.set(.2,2.6,k*.3);hn.rotation.z=.6;q.add(hn);const e=new THREE.Mesh(new THREE.SphereGeometry(.14,5,4),gm(0xffd030,{emissive:0xff9000}));e.position.set(1.4,2.2,k*.36);q.add(e)})}
+ g.add(q)}
 const bob=new THREE.Group();bob.add(new THREE.Mesh(new THREE.SphereGeometry(.7,12,10),gm(0xffffff)));bob.add(new THREE.Mesh(new THREE.SphereGeometry(.72,12,8,0,6.28,0,1.57),gm(0xe0412f)));sc3.add(bob);
 const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1.2,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,side:2}));sc3.add(ring);
 const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:0xffffff}));line.frustumCulled=false;sc3.add(line);
@@ -524,6 +560,6 @@ function drawOld(){
  g.fillStyle='#fff';g.beginPath();g.arc(mx+P.x*sc,my+P.y*sc,3,0,7);g.fill();
 }
 */
-let last=0;function loop(n){const dt=Math.min(.05,(n-last)/1000||0);last=n;update(dt);draw();requestAnimationFrame(loop)}
+let last=0;function loop(n){const dt=Math.min(.05,(n-last)/1000||0);last=n;if(!PAUSED)update(dt);draw();requestAnimationFrame(loop)}
 msg('Welcome aboard! Click the game to capture the mouse, then just move it to look. Press E to dock at Port Rum.');requestAnimationFrame(loop);
 </script></body></html>
