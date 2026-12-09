@@ -162,6 +162,14 @@ function skull(r,c,bg){const k=new THREE.Group(),m=new THREE.MeshBasicMaterial({
 function rope(g,a,b){const A=new THREE.Vector3(a[0],a[1],a[2]),B=new THREE.Vector3(b[0],b[1],b[2]),d=B.clone().sub(A),m=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,d.length(),4),RM);m.position.copy(A).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.add(m)}
 function hs(s,k){const sh=new THREE.Shape(),q=s*k;sh.moveTo(1.9*q,0);sh.quadraticCurveTo(1.1*q,.85*q,-.6*q,.8*q);sh.lineTo(-1.15*q,.62*q);sh.lineTo(-1.15*q,-.62*q);sh.lineTo(-.6*q,-.8*q);sh.quadraticCurveTo(1.1*q,-.85*q,1.9*q,0);return sh}
 function ex(sh,d,y,col,hole){if(hole)sh.holes.push(hole);const ge=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:10});ge.rotateX(-Math.PI/2);const m=new THREE.Mesh(ge,gm(col,{side:2}));m.position.y=y;return m}
+/* realistic rigging: sails that belly out in the wind (curved, a little narrower at the head), wooden yards top and bottom, a topsail over each course, and a triangular jib to the bowsprit */
+function sailGeo(w,h,bel){const g=new THREE.PlaneGeometry(w,h,10,8),p=g.attributes.position;for(let i=0;i<p.count;i++){const u=p.getX(i)/(w/2),v=p.getY(i)/(h/2);p.setX(i,p.getX(i)*(1-.08*v));p.setZ(i,bel*(1-u*u)*(1-.35*v*v))}g.computeVertexNormals();return g}
+function yard(g,x,y,len){const m=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,len,6),gm(0x3a200a));m.rotation.x=1.5708;m.position.set(x,y,0);g.add(m)}
+function mkSails(g,mx,H,w,col,list){const bel=w*.08,ch=H*.5,cy=2+H*.5,co=new THREE.Mesh(sailGeo(w,ch,bel),gm(col,{side:2}));co.rotation.y=1.5708;co.position.set(mx+.5,cy,0);co.userData={main:1,bel,h:ch};g.add(co);
+ yard(g,mx+.5,cy+ch/2+.1,w*1.12);yard(g,mx+.5,cy-ch/2-.1,w*1.02);
+ const tw=w*.7,th=H*.22,ty=2+H*.86,tp=new THREE.Mesh(sailGeo(tw,th,tw*.07),gm(col,{side:2}));tp.rotation.y=1.5708;tp.position.set(mx+.4,ty,0);g.add(tp);yard(g,mx+.4,ty+th/2+.1,tw*1.1);
+ if(list){list.push(co);list.push(tp)}return co}
+function jib(g,a,b,c,col,bel){const ge=new THREE.BufferGeometry(),m=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,bel];ge.setAttribute('position',new THREE.Float32BufferAttribute([].concat(a,b,m,b,c,m,c,a,m),3));ge.computeVertexNormals();g.add(new THREE.Mesh(ge,gm(col,{side:2})))}
 function pirateHull(g,s,en){const hc=en?0x2a2a33:0x6b3f1c,tc=en?0x8a1a1a:0xe0a63a;
  g.add(ex(hs(s,1),4.4,-2.2,hc));g.add(ex(hs(s,.7),1.4,-3.6,0x3a2410));g.add(ex(hs(s,.95),.12,2.2,0xb8864a));
  g.add(ex(hs(s,1),1.5,2.3,hc,hs(s,.92)));g.add(ex(hs(s,1),.25,3.8,tc,hs(s,.92)));g.add(ex(hs(s,1.012),.35,.7,tc,hs(s,.99)))}
@@ -176,8 +184,8 @@ function pirateDetails(g,s,t,en){const ms=[];if(en)for(let i=0;i<2;i++)ms.push([
  for(let k=0;k<3;k++)[-1,1].forEach(q=>{const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.3,.3),gm(0x15151a));p.position.set(-.4*s+k*.55*s,.9,q*(s*.8+.02));g.add(p)});
  ms.forEach((m,i)=>{const mx=m[0],top=m[1];[-1,1].forEach(q=>{rope(g,[mx,top-1.5,0],[mx,3.8,q*s*.75]);rope(g,[mx,top-1.5,0],[mx-2.5,3.8,q*s*.7]);rope(g,[mx,top-3,0],[mx+2.5,3.8,q*s*.72])});if(i<ms.length-1)rope(g,[mx,top,0],[ms[i+1][0],ms[i+1][1],0])});
  rope(g,[ms[0][0],ms[0][1]-1,0],[3.3*s,4.6+.38*s,0]);const L=ms[ms.length-1];rope(g,[L[0],L[1],0],[-1.1*s,3.8,0]);
- if(!en)sails.forEach((sl,i)=>{sl.material.color.setHex(0xd8c8a0);const w=s*1.6,H2=10+s*1.2;if(i==0){const k=skull(H2*.1,0x1a1208,0xd8c8a0);k.position.z=-.1;sl.add(k)}
-  const pt=new THREE.Mesh(new THREE.PlaneGeometry(w*.22,H2*.16),new THREE.MeshBasicMaterial({color:0x9a3b2b,side:2}));pt.position.set(w*.26*(i%2?1:-1),-H2*.12,-.06);sl.add(pt)})}
+ if(!en)sails.forEach(sl=>sl.material.color.setHex(0xd8c8a0));if(!en)sails.filter(q=>q.userData.main).forEach((sl,i)=>{const w=s*1.6,H2=10+s*1.2,b=sl.userData.bel,bz=(u,v)=>b*(1-u*u)*(1-.35*v*v);if(i==0){const k=skull(H2*.09,0x1a1208,0xd8c8a0);k.position.z=bz(0,0)-.12;sl.add(k)}
+  const px=w*.26*(i%2?1:-1),py=-H2*.1,pt=new THREE.Mesh(new THREE.PlaneGeometry(w*.2,H2*.12),new THREE.MeshBasicMaterial({color:0x9a3b2b,side:2}));pt.position.set(px,py,bz(px/(w/2),py/(sl.userData.h/2))-.1);sl.add(pt)})}
 function sp(x,y,z,vx,vy,vz,col,l,gv,sz,gr){const p=PT.find(q=>!q.userData.on);if(!p)return;p.userData={on:1,t:0,l,vx,vy,vz,g:gv,sz,gr};p.material.color.setHex(col);p.position.set(x,y,z);p.scale.setScalar(sz);p.visible=true}
 function splash(x,z,n){const y=wv(x,z,time);for(let i=0;i<n;i++){const a=R()*6.28,v=6+R()*12;sp(x,y+.5,z,Math.cos(a)*v,14+R()*16,Math.sin(a)*v,0xdff4ff,.9,40,1,0)}}
 function puff(x,y,z){for(let i=0;i<6;i++)sp(x,y,z,(R()-.5)*6,2+R()*4,(R()-.5)*6,0x555560,1.2,-2,1.5,3)}
@@ -207,7 +215,8 @@ function mkEnemy(x,z){const g2=new THREE.Group(),s=10+R()*4;
  const bg=new THREE.ConeGeometry(s,s*1.5,4);bg.rotateY(.785);bg.rotateZ(-1.5708);const bo=new THREE.Mesh(bg,gm(0x2a2a33));bo.scale.y=3/(1.5*s);
  const dk=new THREE.Mesh(new THREE.BoxGeometry(s*3.2,.3,s*1.3),gm(0x6b4a2a));
  for(let i=0;i<2;i++){const mx=s*.7-i*s*1.3,H=14+s;const m=new THREE.Mesh(new THREE.CylinderGeometry(.4,.6,H,6),gm(0x3a200a));m.position.set(mx,2+H/2,0);g2.add(m);
-  const sl=new THREE.Mesh(new THREE.PlaneGeometry(s*1.5,H*.55),gm(0x1c1c22,{side:2}));sl.rotation.y=1.5708;sl.position.set(mx+.5,2+H*.62,0);g2.add(sl);if(i==0){const sk3=skull(H*.12,0xf4f0e6,0x111111);sk3.position.z=-.1;sl.add(sk3)}}
+  const sl=mkSails(g2,mx,H,s*1.5,0x1c1c22);if(i==0){const sk3=skull(H*.1,0xf4f0e6,0x111111);sk3.position.z=sl.userData.bel-.12;sl.add(sk3)}}
+ {const H=14+s;jib(g2,[s*.7+1,2+H*.72,0],[3.2*s,4.6+.36*s,0],[s*1.55,4.9,0],0x1c1c22,s*.12)}
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(7,4),new THREE.MeshBasicMaterial({color:0xd9302a,side:2}));fl.position.set(s*.7,2+14+s+3,3.5);fl.rotation.y=1.5708;g2.add(fl);
  pirateDetails(g2,s,0,1);outline(g2);sc3.add(g2);const hp=45+R()*35+P.lv*6;ENM.push({g:g2,x,z,a:R()*6.28,v:0,hp,mh:hp,cd:4})}
 function fx(){const dt=Math.min(.05,Math.max(0,time-LTT));LTT=time;
@@ -330,7 +339,7 @@ function buildShip(){while(SH.children.length)SH.remove(SH.children[0]);sails=[]
  pirateHull(SH,s,0);
  for(let i=0;i<=t;i++){const mx=s*.8-i*(s*1.5/Math.max(1,t)),H=10+s*1.2;
   const m=new THREE.Mesh(new THREE.CylinderGeometry(.4,.6,H,6),gm(0x3a200a));m.position.set(mx,2+H/2,0);SH.add(m);
-  const sl=new THREE.Mesh(new THREE.PlaneGeometry(s*1.6,H*.55),gm(0xf6efdc,{side:2}));sl.rotation.y=1.5708;sl.position.set(mx+.5,2+H*.62,0);SH.add(sl);sails.push(sl);const cn=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.1,1.6,8),gm(0x5a3414));cn.position.set(mx,2+H+.5,0);SH.add(cn);
+  mkSails(SH,mx,H,s*1.6,0xf6efdc,sails);if(i==0)jib(SH,[mx+1,2+H*.72,0],[3.2*s,4.6+.36*s,0],[s*1.55,4.9,0],0xeee4cc,s*.12);const cn=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.1,1.6,8),gm(0x5a3414));cn.position.set(mx,2+H+.5,0);SH.add(cn);
   if(i==0){const fl=new THREE.Mesh(new THREE.PlaneGeometry(6,3.4),new THREE.MeshBasicMaterial({color:0x111111,side:2}));fl.position.set(mx,2+H+3.4,3.4);fl.rotation.y=1.5708;const sk2=new THREE.Mesh(new THREE.CircleGeometry(.8,12),new THREE.MeshBasicMaterial({color:0xffffff,side:2}));sk2.position.z=.05;fl.add(sk2);SH.add(fl)}}
  for(let k=0;k<=t+1;k++)[-1,1].forEach(q=>{const cnn=new THREE.Mesh(new THREE.CylinderGeometry(.45,.55,2.2,8),gm(0x222831));cnn.rotation.x=1.5708;cnn.position.set(s*1.2-k*s*.7,2.6,q*(s*.72+.5));SH.add(cnn)});
  [-1,1].forEach(q=>{const b=barrel(.9,1.8);b.position.set(-s*.55,3.25,q*s*.38);SH.add(b)});
