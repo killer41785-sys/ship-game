@@ -82,9 +82,16 @@ function update(dt){
  time+=dt;if(cur&&document.pointerLockElement)document.exitPointerLock();if(ON&&!cur)walk(dt);if(DK&&!ON&&!cur)walkDeck(dt);const t=T[P.t];
  if(!cur&&!ON){
   if((!DK&&K.w)||K.arrowup)P.sail=Math.min(1,P.sail+dt*.8);if((!DK&&K.s)||K.arrowdown)P.sail=Math.max(0,P.sail-dt*1.2);
-  if((!DK&&K.a)||K.arrowleft)P.a-=1.5*dt;if((!DK&&K.d)||K.arrowright)P.a+=1.5*dt;
-  P.v+=(P.sail*t.sp*windEff()-P.v)*Math.min(1,dt*Math.max(.35,1.3-t.s*.04));
- }else{P.v=0;P.sail=0}
+  /* sailing physics (clutchmuffin): the wheel turns the rudder bit by bit and it centres again when let go; the rudder only bites with water flowing past it,
+     so the ship turns slowly, in a wide arc, keeps moving while it turns, and bigger ships are heavier to turn and to speed up or slow down */
+  const tin=((!DK&&K.d)||K.arrowright?1:0)-((!DK&&K.a)||K.arrowleft?1:0),m=1+t.s*.09;P.rud=P.rud||0;P.w=P.w||0;
+  P.rud+=tin?Math.max(-dt*1.1,Math.min(dt*1.1,tin-P.rud)):Math.max(-dt*1.6,Math.min(dt*1.6,-P.rud));
+  const flow=Math.min(1,.12+P.v/t.sp*1.1),wT=P.rud*.75*flow/Math.sqrt(m);P.w+=(wT-P.w)*Math.min(1,dt*1.4/m);P.a+=P.w*dt;
+  const tgt=P.sail*t.sp*windEff(),acc=tgt>P.v?.42/m:.34/m;P.v+=(tgt-P.v)*Math.min(1,dt*acc); /* heavy: builds speed slowly, coasts when the sails come in */
+  P.v=Math.max(0,P.v-Math.abs(P.w)*P.v*.35*dt-SPL.ps*5*dt); /* turning scrubs speed; climbing a wave slows you, running down one speeds you up */
+  P.a+=Math.sin(time*.6+P.x*.013)*.012*WK*dt; /* the waves nudge the bow about */
+  const lw=WS_*P.sail*3.5*Math.sin(WA-P.a);P.x+=-Math.sin(P.a)*lw*dt;P.y+=Math.cos(P.a)*lw*dt; /* leeway: the wind pushes you a little sideways */
+ }else{P.v*=Math.max(0,1-dt*1.5);P.sail=0;P.w=0;P.rud=0}
  P.x+=Math.cos(P.a)*P.v*dt;P.y+=Math.sin(P.a)*P.v*dt;
  P.x=Math.max(20,Math.min(WS-20,P.x));P.y=Math.max(20,Math.min(WS-20,P.y));
  P.hit-=dt;
@@ -131,8 +138,9 @@ function rYard(){const b=B,s=bs(b),n=nd(b),ok=P.mat.t>=n.t&&P.mat.c>=n.c&&P.gold
  <div class="box"><button onclick="build()" ${ok?'':'disabled'}>Build ship</button><button onclick="yo=0;render()">Back</button></div>`}
 function wang(){return Math.abs(((P.a-WA+Math.PI)%6.2832+6.2832)%6.2832-Math.PI)}
 function windEff(){WA=1+time*.004+Math.sin(time*.013)*1.2;WS_=.7+.4*Math.sin(time*.021+1)+ST*.5;WK=(.6+WS_*.7)*(1+ST*1.2);
- const th=wang(),e=th<1.5708?.8+.2*th/1.5708:1-.85*Math.pow((th-1.5708)/1.5708,1.5);HEEL=.1*e*WS_*P.sail;return e*(.6+.5*WS_)*(STV?.5:1)}
-function windTxt(){const th=wang(),i=(Math.round((WA-P.a)/.7854)%8+8)%8;return ['↑','↗','→','↘','↓','↙','←','↖'][i]+' '+Math.round(WS_*22)+'kt '+(th<.8?'running':th<2.2?'reaching':'beating')+(ST>.3?' ⛈ STORM':'')}
+ const th=wang(),e=th<1.5708?.8+.2*th/1.5708:th<2.55?1-.85*Math.pow((th-1.5708)/1.5708,1.5):Math.max(0,.62*(2.85-th)/.3); /* within about 17 degrees of the wind: the sails luff and you stop */
+ const tl=(P.w||0)*Math.min(1,P.v/Math.max(1,T[P.t].sp))*.35;HEEL+=(.1*e*WS_*P.sail+tl-HEEL)*.05;return e*(.6+.5*WS_)*(STV?.5:1)}
+function windTxt(){const th=wang(),i=(Math.round((WA-P.a)/.7854)%8+8)%8;return ['↑','↗','→','↘','↓','↙','←','↖'][i]+' '+Math.round(WS_*22)+'kt '+(th<.8?'running':th<2.2?'reaching':th<2.55?'beating':'in irons (no wind in the sails)')+(ST>.3?' ⛈ STORM':'')}
 const cD=new THREE.Color(0x9fd8f0),cN=new THREE.Color(0x07101f),cS=new THREE.Color(0xf08a4b),sk=new THREE.Color();
 function tod(){const ph=(time/720+.25)%1,el=Math.sin(ph*6.2832),k=Math.max(0,Math.min(1,el*2.5+.35)),ss=Math.max(0,1-Math.abs(el)*3.5)*.7;
  sk.copy(cN).lerp(cD,k).lerp(cS,ss);sc3.background.copy(sk);sc3.fog.color.copy(sk);sc3.fog.far=650+450*k;
@@ -378,7 +386,7 @@ function draw(){
  const hl=s*1.6,hw2=s*.7,ca=Math.cos(P.a),sa=Math.sin(P.a),wb=wv(P.x+ca*hl,P.y+sa*hl,time),wsn=wv(P.x-ca*hl,P.y-sa*hl,time),wl=wv(P.x+sa*hw2,P.y-ca*hw2,time),wr=wv(P.x-sa*hw2,P.y+ca*hw2,time);
  SH.position.set(P.x,(wb+wsn+wl+wr)/4+1.1-SNK*2.4,P.y);SH.rotation.set(.7*Math.atan2(wl-wr,hw2*2)+HEEL+SNK*.12,-P.a,.7*Math.atan2(wb-wsn,hl*2)+SNK*.25,'YXZ');
  SH.position.set(P.x,SPL.y+1.1-SNK*2.4,P.y);SH.rotation.set(-Math.atan(SPL.rs)+SNK*.12,-P.a,Math.atan(SPL.ps)+SNK*.25,'YXZ');
- sails.forEach(m=>m.scale.x=.35+.65*P.sail);if(WH){const tg=((K.d||K.arrowright)?1:0)-((K.a||K.arrowleft)?1:0);WH.rotation.x+=(tg*1.3-WH.rotation.x)*.1}
+ sails.forEach(m=>m.scale.x=.35+.65*P.sail);if(WH)WH.rotation.x=(P.rud||0)*2.2; /* the wheel shows the rudder */
  if(ON){cam.position.set(FT.x,ground(FT.x,FT.z)+3.3,FT.z);cam.rotation.set(LP,-WY-Math.PI/2,0)}else if(DK){SH.updateMatrixWorld(true);cam.position.copy(SH.localToWorld(new THREE.Vector3(DL.x,5.55,DL.z)));cam.rotation.set(LP,-(P.a+LY)-Math.PI/2,0)}else{SH.updateMatrixWorld(true);cam.position.copy(SH.localToWorld(new THREE.Vector3(-s*1.2,5.7,0)));cam.rotation.set(LP-.05,-(P.a+LY)-Math.PI/2,Math.sin(time*1.1)*.012)}
  fishFx();rd.render(sc3,cam);over()}
 function drawOld(){
