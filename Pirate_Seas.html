@@ -272,7 +272,7 @@ const FK=[{k:'wood',n:'driftwood',m:()=>{const g2=new THREE.Group();for(let q=0;
  {k:'nut',n:'coconuts',m:()=>{const g2=new THREE.Group();for(let q=0;q<4;q++){const c=new THREE.Mesh(new THREE.SphereGeometry(.8,8,6),gm(0x6b4423));c.position.set(Math.cos(q*1.6)*1.1,.7,Math.sin(q*1.6)*1.1);g2.add(c)}return g2}},
  {k:'herb',n:'wild herbs',m:()=>{const g2=new THREE.Group();for(let q=0;q<5;q++){const c=new THREE.Mesh(new THREE.ConeGeometry(.5,2,5),gm(0x7ac24a));c.position.set(Math.cos(q*1.3)*1.2,1,Math.sin(q*1.3)*1.2);g2.add(c)}return g2}},
  {k:'crate',n:'a washed-up crate',m:()=>crate(2.4)}];
-function mkForage(G,o,i,n){o.fg=[];for(let j=0;j<n;j++){const f=FK[(i+j)%FK.length],a=j*2.39+i*.7,d=f.k==='wood'||f.k==='crate'?.9:.35+(j%3)*.12,x=Math.cos(a)*o.r*d,z=Math.sin(a)*o.r*d,m=f.m(),y=f.k==='wood'||f.k==='crate'?5.2:5+o.hh*Math.max(0,1-d/.7)+(f.k==='nut'?.2:0);
+function mkForage(G,o,i,n){o.fg=[];for(let j=0;j<n;j++){const f=FK[(i+j)%FK.length],a=j*2.39+i*.7,d=f.k==='wood'||f.k==='crate'?.9:.35+(j%3)*.12,x=Math.cos(a)*o.r*d,z=Math.sin(a)*o.r*d,m=f.m(),y=f.k==='wood'||f.k==='crate'?5.2:hgt(o,x,z)+(f.k==='nut'?.2:0);
   m.position.set(x,y,z);G.add(m);o.fg.push({f,x:o.x+x,z:o.y+z,m,t:0})}}
 function forage(){const o=FT.o;if(!o||!o.fg)return false;const q=o.fg.find(g=>Math.hypot(g.x-FT.x,g.z-FT.z)<10);if(!q)return false;
  if(q.t>time)return msg('Nothing left here yet. It comes back in '+Math.ceil(q.t-time)+'s.'),true;const k=1+.5*ul('herb'),f=q.f.k;let t='';
@@ -285,7 +285,13 @@ function mkN(G,o,ang,d,col,type,name,lines){const g2=new THREE.Group(),x=Math.co
  const b=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.1,2.6,8),gm(col));b.position.y=1.5;g2.add(b);
  const hd=new THREE.Mesh(new THREE.SphereGeometry(.8,8,6),gm(0xf0c8a0));hd.position.y=3.5;g2.add(hd);
  const ht=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.2,.5,8),gm(0x222222));ht.position.y=4.1;g2.add(ht);G.add(g2);NPCS.push({m:g2,x:o.x+x,z:o.y+z,type,name,lines,o})}
-function ground(x,z){const o=FT.o,d=Math.hypot(x-o.x,z-o.y),k=.7*o.r;return 5+(d<k?o.hh*(1-d/k):0)}
+/* island terrain (it2: "shouldn't be just a mountain"): several rounded hills of different sizes, with valleys between them, rising from a flat
+   sandy shore. Height in local coords; the shore (outside 72% of the radius) stays flat at 5 for the towns and beaches */
+function hills(o,i){let q=o.x*.013+o.y*.007+i;const rn=()=>{q=(q*9301+49297)%233280;return q/233280},n=5+Math.floor(rn()*3),top=14+o.r*.16;o.hl=[];
+ for(let j=0;j<n;j++){const a=j*2.4+rn()*1.2,d=(.12+rn()*.38)*o.r;o.hl.push({x:Math.cos(a)*d,z:Math.sin(a)*d,h:top*(.4+rn()*.6)*(j<2?1.25:1),s:o.r*(.09+rn()*.1)})}} /* several separate hills spread over the island, none towering over the rest */
+function hgt(o,x,z){const d=Math.hypot(x,z)/o.r;if(d>=.72)return 5;let h=0;for(const k of o.hl)h+=k.h*Math.exp(-((x-k.x)**2+(z-k.z)**2)/(k.s*k.s));
+ const f=d<.5?1:1-(d-.5)/.22,m=f*f*(3-2*f);h=Math.min(h,o.r*.4);return 5+h*m+(d<.68?Math.sin(x*.09)*Math.sin(z*.08)*.8*m:0)}
+function ground(x,z){const o=FT.o;return hgt(o,x-o.x,z-o.y)}
 function walk(dt){const o=FT.o,sp=(K.shift?46:26)*dt,fw=((K.w||K.arrowup)?1:0)-((K.s||K.arrowdown)?1:0),sd2=(K.d?1:0)-(K.a?1:0);WY+=((K.arrowright?1:0)-(K.arrowleft?1:0))*1.8*dt;
  let nx=FT.x+(Math.cos(WY)*fw-Math.sin(WY)*sd2)*sp,nz=FT.z+(Math.sin(WY)*fw+Math.cos(WY)*sd2)*sp;
  const d=Math.hypot(nx-o.x,nz-o.y);if(d>o.r*.95){nx=o.x+(nx-o.x)/d*o.r*.95;nz=o.y+(nz-o.y)/d*o.r*.95}
@@ -319,9 +325,15 @@ function ocean(){const ox=Math.round(P.x/16)*16,oz=Math.round(P.y/16)*16;NI=isl.
   fo=Math.max(0,fo)*(.55+.45*Math.sin(time*2+wx*.04))*.8;sh=Math.max(0,sh)*.85;let r1=.12+.8*k,g1=.63+.34*k,b1=.85+.12*k;r1+=(.22-r1)*sh;g1+=(.86-g1)*sh;b1+=(.78-b1)*sh;r1+=(1-r1)*fo;g1+=(1-g1)*fo;b1+=(1-b1)*fo;oc.setXYZ(i,r1,g1,b1)}opos.needsUpdate=true;oc.needsUpdate=true}
 isl.forEach((o,i)=>{const G=new THREE.Group();G.position.set(o.x,0,o.y);
  
- const sa=new THREE.Mesh(new THREE.CylinderGeometry(o.r*.95,o.r*1.05,8,28),gm(0xf0dfa8));sa.position.y=1;G.add(sa);
- const hh=22+o.r*.25,hl=new THREE.Mesh(new THREE.ConeGeometry(o.r*.7,hh,20),gm(0x3f8a45));hl.position.y=hh/2+5;G.add(hl);
- for(let j=0;j<Math.floor(o.r/8);j++){const a=j*2.4+i,d=.15+.6*fr(Math.sin(j*12.9+o.y)*43758.5),h=12+fr(j*.37)*10,y=5+hh*Math.max(0,1-d/.7),tx=Math.cos(a)*o.r*d,tz=Math.sin(a)*o.r*d;
+ {const sh=new THREE.Shape();for(let k=0;k<=64;k++){const a=k/64*6.2832,rr=o.r*(.97+.02*Math.sin(3*a+i)+.012*Math.sin(7*a+2*i)+.008*Math.sin(13*a+i*3));k?sh.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):sh.moveTo(Math.cos(a)*rr,Math.sin(a)*rr)}
+  const ge=new THREE.ExtrudeGeometry(sh,{depth:8,bevelEnabled:true,bevelThickness:1.5,bevelSize:o.r*.04,bevelSegments:2,curveSegments:4});ge.rotateX(-Math.PI/2);const sa=new THREE.Mesh(ge,gm(0xf0dfa8));sa.position.y=-3;G.add(sa)} /* an uneven coastline that slopes into the sea */
+ hills(o,i);let hh=0;{const N=56,ge=new THREE.PlaneGeometry(o.r*1.5,o.r*1.5,N,N);ge.rotateX(-Math.PI/2);const ps=ge.attributes.position,cc=new Float32Array(ps.count*3);
+  for(let v=0;v<ps.count;v++){const x=ps.getX(v),z=ps.getZ(v),d=Math.hypot(x,z)/o.r,y=d>=.73?4.2:hgt(o,x,z);ps.setY(v,y);hh=Math.max(hh,y-5);
+   const e=y-5,t=Math.min(1,e/(18+o.r*.22)),c=e<.6?[.86,.8,.6]:t>.72?[.55,.55,.52]:t>.5?[.42,.55,.3]:[.3+.08*Math.sin(x*.05+z*.03),.55,.26];cc.set(c,v*3)}
+  ge.setAttribute('color',new THREE.BufferAttribute(cc,3));ge.computeVertexNormals();const tm=new THREE.Mesh(ge,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,flatShading:true}));G.add(tm)}
+ /* boulders on the high ground */
+ for(let j=0;j<Math.floor(o.r/60);j++){const a=j*1.7+i,d=(.1+fr(j*.53+i)*.5)*o.r,x=Math.cos(a)*d,z=Math.sin(a)*d,rk=new THREE.Mesh(new THREE.DodecahedronGeometry(2.5+fr(j+i*.3)*4),gm(0x8a8a84));rk.position.set(x,hgt(o,x,z)+.5,z);rk.scale.y=.7;G.add(rk)}
+ for(let j=0;j<Math.floor(o.r/8);j++){const a=j*2.4+i,d=.15+.6*fr(Math.sin(j*12.9+o.y)*43758.5),h=12+fr(j*.37)*10,tx=Math.cos(a)*o.r*d,tz=Math.sin(a)*o.r*d,y=hgt(o,tx,tz);
   const tk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.7,h*.5,6),gm(0x6b4423));tk.position.set(tx,y+h*.25,tz);G.add(tk);
   [0x2b7335,0x4aa550].forEach((c,k)=>{const cs=new THREE.Mesh(new THREE.IcosahedronGeometry(h*(.36-k*.07),1),gm(c));cs.position.set(tx+(k?1:-1)*h*.1,y+h*(.62+k*.2),tz+(k?-1:1)*h*.08);G.add(cs)})}
  for(let j=0;j<Math.floor(o.r/25)+2;j++){const a=j*1.9+i*.7,F=new THREE.Group();F.position.set(Math.cos(a)*o.r*.86,5,Math.sin(a)*o.r*.86);
@@ -329,7 +341,7 @@ isl.forEach((o,i)=>{const G=new THREE.Group();G.position.set(o.x,0,o.y);
   for(let k=0;k<6;k++){const fw=new THREE.Group();fw.position.y=10.5;fw.rotation.y=k*1.047;const fr2=new THREE.Mesh(new THREE.ConeGeometry(1.7,9,4),gm(0x3cae4a));fr2.position.x=3.2;fr2.rotation.z=-1.9;fr2.scale.z=.4;fw.add(fr2);F.add(fw)}G.add(F)}
  for(let j=0;j<3;j++){const a=j*2.2+i,rk=new THREE.Mesh(new THREE.DodecahedronGeometry(2+fr(j*.7+i)*3),gm(0x7d8794));rk.position.set(Math.cos(a)*o.r*1.0,4.5,Math.sin(a)*o.r*1.0);rk.scale.y=.7;G.add(rk)}
  const fm=new THREE.Mesh(new THREE.RingGeometry(o.r*1.0,o.r*1.1,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55}));
- o.hh=hh;mkForage(G,o,i,o.port?4:8);o.bp=[];const bb=new THREE.Group();for(let j=0;j<3;j++){const a=j*2.1+i*1.3,d=.5,by=5+hh*(1-d/.7)+1.5,bx=Math.cos(a)*o.r*d,bz=Math.sin(a)*o.r*d,bu=new THREE.Mesh(new THREE.SphereGeometry(3,8,6),gm(0x2f8a3a));bu.position.set(bx,by,bz);G.add(bu);o.bp.push([o.x+bx,o.y+bz]);for(let q=0;q<5;q++){const be=new THREE.Mesh(new THREE.SphereGeometry(.55,6,5),gm(0xe0412f));be.position.set(bx+Math.cos(q*1.3)*2.4,by+Math.sin(q*2.1)*1.2+.6,bz+Math.sin(q*1.3)*2.4);bb.add(be)}}G.add(bb);o.bb=bb;
+ o.hh=hh;mkForage(G,o,i,o.port?4:8);o.bp=[];const bb=new THREE.Group();for(let j=0;j<3;j++){const a=j*2.1+i*1.3,d=.5,bx=Math.cos(a)*o.r*d,bz=Math.sin(a)*o.r*d,by=hgt(o,bx,bz)+1.5,bu=new THREE.Mesh(new THREE.SphereGeometry(3,8,6),gm(0x2f8a3a));bu.position.set(bx,by,bz);G.add(bu);o.bp.push([o.x+bx,o.y+bz]);for(let q=0;q<5;q++){const be=new THREE.Mesh(new THREE.SphereGeometry(.55,6,5),gm(0xe0412f));be.position.set(bx+Math.cos(q*1.3)*2.4,by+Math.sin(q*2.1)*1.2+.6,bz+Math.sin(q*1.3)*2.4);bb.add(be)}}G.add(bb);o.bb=bb;
  const sc0=200/o.r+.4,L0=['Rum from Skull Bay sells dear here.','Mind the reefs, and never sail straight into the wind.','Silk and spice fetch the best prices.','The harbour master pays well for honest cargo.','Fish bite best when the ship sits still.'];
  if(o.port){const pa=o.port.a,cs=[0xc9473a,0xe8d3a0,0x6fa8c9,0xd9a441,0xb06a8a],rs2=[0x8e2a20,0x7a4a22,0x3a6d9a,0x6b3a1a],nh=Math.min(18,6+Math.floor(o.r/35)); /* clutchmuffin: towns are proper cities now */
   for(let j=0;j<nh;j++)mkH(G,o,pa+(j%2?1:-1)*(.1+(1+Math.floor(j/2))*.14)*sc0,.82+(j%3)*.03,16+j%3*4,9+j%2*3,cs[j%5],rs2[j%4]);
@@ -341,7 +353,7 @@ isl.forEach((o,i)=>{const G=new THREE.Group();G.position.set(o.x,0,o.y);
  else{const a2=i*1.1;for(let j=0;j<5;j++)mkH(G,o,a2+j*.3,.82,10+j%2*3,6+j%2*2,0xb89a5a,0x8a6a2a);mkN(G,o,a2+.38,.9,0x3a8a7a,'gen','Village trader',['Rations and timber, fair prices.']);
   const fi=new THREE.Mesh(new THREE.ConeGeometry(1.2,3,6),gm(0xff8a1f,{emissive:0xff6a00}));fi.position.set(Math.cos(a2+.2)*o.r*.78,6.5,Math.sin(a2+.2)*o.r*.78);G.add(fi);
   mkN(G,o,a2+.22,.83,0x7a6a4a,'talk','Castaway',['Ye can eat the berries, friend. Press E near a bush.','Ships stop here for water, but none for me.','Beware the reefs.'])}
- if(o.port&&i%3==0){const lh=new THREE.Group(),tw=new THREE.Mesh(new THREE.CylinderGeometry(3,4.5,26,10),gm(0xf4f0e6)),bd=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.9,6,10),gm(0xd9302a)),lm=new THREE.Mesh(new THREE.SphereGeometry(2.6,10,8),gm(0xffe27a,{emissive:0xffcc33})),rf=new THREE.Mesh(new THREE.ConeGeometry(4,4,10),gm(0x7a2a20));tw.position.y=13;bd.position.y=14;lm.position.y=28;rf.position.y=32;[tw,bd,lm,rf].forEach(m=>lh.add(m));lh.position.set(o.r*.2,5+hh*.75,0);G.add(lh)}
+ if(o.port&&i%3==0){const lh=new THREE.Group(),tw=new THREE.Mesh(new THREE.CylinderGeometry(3,4.5,26,10),gm(0xf4f0e6)),bd=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.9,6,10),gm(0xd9302a)),lm=new THREE.Mesh(new THREE.SphereGeometry(2.6,10,8),gm(0xffe27a,{emissive:0xffcc33})),rf=new THREE.Mesh(new THREE.ConeGeometry(4,4,10),gm(0x7a2a20));tw.position.y=13;bd.position.y=14;lm.position.y=28;rf.position.y=32;[tw,bd,lm,rf].forEach(m=>lh.add(m));lh.position.set(o.r*.2,hgt(o,o.r*.2,0),0);G.add(lh)}
  sc3.add(G);
  if(o.port){const p=o.port,D=new THREE.Group();D.position.set(p.x,0,p.y);D.rotation.y=-p.a;
   for(let k=0;k<17;k++){const pl=new THREE.Mesh(new THREE.BoxGeometry(2.9,.45,16),gm(k%2?0x8a5a2b:0x7a4c24));pl.position.set(-32+k*3,4.9,0);D.add(pl)}
