@@ -20,24 +20,32 @@ let vw,vh;function rs(){vw=cv.width=innerWidth;vh=cv.height=innerHeight}addEvent
 const K={};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(e.repeat)return;if(k=='e')act();if(k=='f')fish();if(k=='b')ride();if(k==' ')fire();if(k=='r')patch();if(k=='q')deck();if(k.startsWith('arrow')||k==' ')e.preventDefault()});
 addEventListener('keyup',e=>K[e.key.toLowerCase()]=0);
-const WS=8000;let sd=11;const R=()=>(sd=sd*16807%2147483647)/2147483647;
-const NM=['Port Rum','Skull Bay','Tortuga Cove','Gold Haven','Cutlass Point','Bonny Landing','Salt Hollow','Kraken Rest'];
+const WS=12000; /* clutchmuffin: a bigger sea (was 8000) */let sd=11;const R=()=>(sd=sd*16807%2147483647)/2147483647;
+const NM=['Port Rum','Skull Bay','Tortuga Cove','Gold Haven','Cutlass Point','Bonny Landing','Salt Hollow','Kraken Rest','Coral Reach','Windward Isle'];
 const GOODS=[['Rum',30],['Silk',60],['Spice',90],['Timber',20]];
 const T=[{n:'Dinghy',sp:95,cap:10,hp:40,c:0,s:9},{n:'Sloop',sp:125,cap:25,hp:80,c:400,s:12},{n:'Brigantine',sp:150,cap:50,hp:140,c:1500,s:15},{n:'Galleon',sp:170,cap:100,hp:250,c:5000,s:19}];
 const isl=[];
 let PIc=0;function mk(x,y,r,pt){isl.push({x,y,r,pt,f:3,b:[0,1,2].map(()=>({a:R()*6.28,d:R()*.5,s:.4+R()*.4}))})}
-mk(WS/2+520,WS/2,340,1);
-function cl(cx,cy,n,pts){let c=0;for(let t=0;t<600&&c<n;t++){const r=260+R()*200,an=R()*6.28,d=R()*(900+n*250),x=cx+Math.cos(an)*d,y=cy+Math.sin(an)*d;
+mk(WS/2+700,WS/2,460,1);
+function cl(cx,cy,n,pts){let c=0;for(let t=0;t<600&&c<n;t++){const r=340+R()*260,an=R()*6.28,d=R()*(1300+n*350),x=cx+Math.cos(an)*d,y=cy+Math.sin(an)*d;
  if(x<r+200||y<r+200||x>WS-r-200||y>WS-r-200)continue;if(isl.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+120))continue;mk(x,y,r,pts>c?1:0);c++}}
-cl(WS/2+520,WS/2,2,1);cl(1500,1500,3,1);cl(6600,1300,3,1);cl(1400,6500,2,1);[[6800,6600],[7400,3500],[3300,7400]].forEach(q=>mk(q[0],q[1],340+R()*140,1));
+cl(WS/2+700,WS/2,2,1);cl(2200,2200,3,1);cl(9900,2000,3,1);cl(2100,9700,2,1);cl(9800,9800,3,1);cl(6000,1500,2,1);[[10200,6800],[4900,11000],[1500,6000]].forEach(q=>mk(q[0],q[1],440+R()*180,1));
 for(let n=0;n<0;n++){const r=140+R()*140,x=r+150+R()*(WS-2*r-300),y=r+150+R()*(WS-2*r-300);
  if(isl.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+240))continue;mk(x,y,r)}
-isl.forEach((o,i)=>{if(o.pt){const a=i?R()*6.28:Math.PI;o.port={name:NM[PIc++],a,m:GOODS.map(()=>.6+R()*.9),offer:null};o.port.x=o.x+Math.cos(a)*(o.r+18);o.port.y=o.y+Math.sin(a)*(o.r+18)}});
+isl.forEach((o,i)=>{if(o.pt){const a=i?R()*6.28:Math.PI;o.port={name:NM[PIc],up:PIc++%10,a,m:GOODS.map(()=>.6+R()*.9),offer:null};o.port.x=o.x+Math.cos(a)*(o.r+18);o.port.y=o.y+Math.sin(a)*(o.r+18)}});
 const ports=isl.filter(o=>o.port);
 const P={x:WS/2+100,y:WS/2,a:Math.PI,v:0,sail:0,t:0,hp:40,gold:50,food:10,cargo:[0,0,0,0],msn:null,fl:null,hit:0,lv:1,xp:0,mat:{t:0,c:0}};
 let cur=null,time=0;const M={l:0};
+/* each port has one special shop of its own (clutchmuffin); every town also has the same general store. Upgrades: 3 levels each */
+const UPC=[250,700,1600],UP=[{k:'sl',n:'Sailmaker',d:'Finer sails: +6% speed'},{k:'gun',n:'Gunsmith',d:'Heavier shot: +25% cannon damage'},{k:'food',n:'Cooper',d:'More barrels: +6 food storage'},
+ {k:'salt',n:'Salter',d:'Salted rations: food lasts 15% longer'},{k:'rod',n:'Tackle Shop',d:'Better tackle: fish bite 25% sooner'},{k:'carp',n:'Carpenter',d:'Proper tools: hull patches mend +10 more'},
+ {k:'rig',n:'Rigger',d:'Better rigging: turn 15% quicker'},{k:'arm',n:'Armourer',d:'Iron plating: take 10% less cannon damage'},{k:'smug',n:'Smuggler',d:'Quiet buyers: cargo sells for +10% everywhere'},
+ {k:'herb',n:'Herbalist',d:'Know what to pick: +50% from foraging'}];
+const ul=k=>(P.up&&P.up[k])|0;
+function upBuy(i){const u=UP[i],l=ul(u.k);if(l>=3)return msg('Fully upgraded.');if(P.gold<UPC[l])return msg('Not enough gold.');P.gold-=UPC[l];P.up=P.up||{};P.up[u.k]=l+1;msg(u.n+': '+u.d+' (level '+(l+1)+')');render()}
+function gen(k){if(k==='t'){if(P.gold<30)return msg('Not enough gold.');P.gold-=30;P.mat.t+=5}else if(k==='f'){if(P.gold<40)return msg('Not enough gold.');if(P.food+5>fcap())return msg('Food stores full.');P.gold-=40;P.food+=5}render()}
 const load=()=>P.cargo.reduce((a,b)=>a+b,0)+(P.msn?P.msn.n:0);
-const fcap=()=>15+Math.floor(T[P.t].cap/2);
+const fcap=()=>15+Math.floor(T[P.t].cap/2)+6*ul('food');
 function msg(t){mg.textContent=t;mg.style.opacity=1;M.l=3.2}
 function nearPort(){return ports.find(o=>Math.hypot(P.x-o.port.x,P.y-o.port.y)<90)}
 function act(){
@@ -50,7 +58,7 @@ function act(){
  s.f-=1;const n=4+Math.floor(R()*4);P.food=Math.min(fcap(),P.food+n);msg('Foraged fruit: +'+n+' rations'+(R()<.5?(P.mat.t+=2,', +2 driftwood timber'):''));xp(2)}
 function fish(){
  if(cur||ON)return;if(P.v>35){msg('Slow down to fish (S).');return}
- if(!P.fl){P.fl={t:2+R()*4,b:0};msg('Line cast... wait for a bite.')}
+ if(!P.fl){P.fl={t:(2+R()*4)/(1+.25*ul('rod')),b:0};msg('Line cast... wait for a bite.')}
  else if(P.fl.b>0){const n=2+Math.floor(R()*3);P.food=Math.min(fcap(),P.food+n);msg('Caught fish! +'+n+' rations');xp(3);catchFx();P.fl=null}
  else{msg('Too early! The fish spooked.');P.fl=null}}
 function offer(o){let d;do{d=ports[Math.floor(R()*ports.length)]}while(d===o);
@@ -59,7 +67,7 @@ function offer(o){let d;do{d=ports[Math.floor(R()*ports.length)]}while(d===o);
 function buy(i,q){const p=cur.port,c=Math.round(GOODS[i][1]*p.m[i]*1.1)*q;
  if(load()+q>T[P.t].cap)return msg('Not enough cargo space.');if(P.gold<c)return msg('Not enough gold.');
  P.gold-=c;P.cargo[i]+=q;render()}
-function sell(i){const q=P.cargo[i];if(!q)return;P.gold+=q*Math.round(GOODS[i][1]*cur.port.m[i]*.9);P.cargo[i]=0;xp(Math.ceil(q/2));render()}
+function sell(i){const q=P.cargo[i];if(!q)return;P.gold+=Math.round(q*Math.round(GOODS[i][1]*cur.port.m[i]*.9)*(1+.1*ul('smug')));P.cargo[i]=0;xp(Math.ceil(q/2));render()}
 function food(q){if(q>0){if(P.gold<q*8)return msg('Not enough gold.');if(P.food+q>fcap())return msg('Food stores full.');P.gold-=q*8;P.food+=q}
  else{if(P.food<5)return msg('Not enough rations.');P.food-=5;P.gold+=20}render()}
 function repair(){const c=Math.ceil((T[P.t].hp-P.hp)*2);if(!c)return;if(P.gold<c)return msg('Not enough gold.');P.gold-=c;P.hp=T[P.t].hp;render()}
@@ -69,25 +77,28 @@ function deliver(){P.gold+=P.msn.rw;msg('Delivered! +'+P.msn.rw+' gold');xp(Math
 function upg(){const n=T[P.t+1];if(P.gold<n.c)return msg('Not enough gold.');P.gold-=n.c;P.t++;P.hp=n.hp;msg('You now sail a '+n.n+'!');render()}
 function render(){
  if(yo)return rYard();
+ if(cur&&cur.gen){pn.innerHTML=`<h2>🏪 ${cur.name}</h2><div>💰 ${P.gold}g · 🍖 ${Math.floor(P.food)}/${fcap()} · 🪵 ${P.mat.t} timber</div><div class="box"><button onclick="gen('f')">5 rations (-40g)</button><button onclick="gen('t')">5 timber (-30g)</button></div><div class="box">No gold? Forage: driftwood and crates on the beach, coconuts and herbs inland (E).</div>`;return}
  const p=cur.port,t=T[P.t];let h=`<h2>⚓ ${p.name}</h2><div>💰 ${P.gold}g · 📦 ${load()}/${t.cap} · 🍖 ${Math.floor(P.food)}/${fcap()} · ❤ ${Math.ceil(P.hp)}/${t.hp}</div><div class="box"><b>Market</b><table>`;
  GOODS.forEach((q,i)=>{const b=Math.round(q[1]*p.m[i]*1.1),s=Math.round(q[1]*p.m[i]*.9);
   h+=`<tr><td>${q[0]} (${P.cargo[i]})</td><td><button onclick="buy(${i},1)">Buy ${b}g</button><button onclick="buy(${i},5)">×5</button></td><td><button onclick="sell(${i})">Sell all +${s*P.cargo[i]}g</button></td></tr>`});
  h+=`</table></div><div class="box"><b>Provisions</b><br><button onclick="food(5)">Buy 5 rations (-40g)</button><button onclick="food(-5)">Sell 5 rations (+20g)</button><button onclick="repair()">Repair (${Math.ceil((t.hp-P.hp)*2)}g)</button></div><div class="box"><b>Trade mission</b><br>`;
  if(P.msn){const m=P.msn;h+=`Carrying ${m.n} ${GOODS[m.gi][0]} to ${m.d.port.name} for ${m.rw}g.`;if(m.d===cur)h+=`<br><button onclick="deliver()">Deliver (+${m.rw}g)</button>`}
  else{const f=p.offer;h+=`Deliver ${f.n} ${GOODS[f.gi][0]} to ${f.d.port.name} for ${f.rw}g (cargo provided).<br><button onclick="accept()">Accept</button>`}
+ {const u=UP[p.up],l=ul(u.k);h+=`</div><div class="box"><b>🏪 General store</b> (in every town)<br><button onclick="gen('f')">5 rations (-40g)</button><button onclick="gen('t')">5 timber (-30g)</button></div>`+
+  `<div class="box"><b>⭐ ${u.n}</b> (only in ${p.name})<br>${u.d}. Level ${l}/3<br>`+(l<3?`<button onclick="upBuy(${p.up})">Upgrade (-${UPC[l]}g)</button>`:'Fully upgraded');}
  h+='</div><div class="box"><b>Shipwright</b><br>';
  h+='<button onclick="yard()">Open shipyard</button> Build or rebuild your ship (Lv '+P.lv+')';
  h+='</div><div class="box"><button onclick="act()">Set sail (E)</button></div>';pn.innerHTML=h}
 function update(dt){
- time+=dt;if(cur&&document.pointerLockElement)document.exitPointerLock();if(ON&&!cur)walk(dt);if(DK&&!ON&&!cur)walkDeck(dt);const t=T[P.t];
+ time+=dt;forageTick();if(cur&&document.pointerLockElement)document.exitPointerLock();if(ON&&!cur)walk(dt);if(DK&&!ON&&!cur)walkDeck(dt);const t=T[P.t];
  if(!cur&&!ON){
   if((!DK&&K.w)||K.arrowup)P.sail=Math.min(1,P.sail+dt*.8);if((!DK&&K.s)||K.arrowdown)P.sail=Math.max(0,P.sail-dt*1.2);
   /* sailing physics (clutchmuffin): the wheel turns the rudder bit by bit and it centres again when let go; the rudder only bites with water flowing past it,
      so the ship turns slowly, in a wide arc, keeps moving while it turns, and bigger ships are heavier to turn and to speed up or slow down */
   const tin=((!DK&&K.d)||K.arrowright?1:0)-((!DK&&K.a)||K.arrowleft?1:0),m=1+t.s*.09;P.rud=P.rud||0;P.w=P.w||0;
   P.rud+=tin?Math.max(-dt*1.1,Math.min(dt*1.1,tin-P.rud)):Math.max(-dt*1.6,Math.min(dt*1.6,-P.rud));
-  const flow=Math.min(1,.12+P.v/t.sp*1.1),wT=P.rud*.75*flow/Math.sqrt(m);P.w+=(wT-P.w)*Math.min(1,dt*1.4/m);P.a+=P.w*dt;
-  const tgt=P.sail*t.sp*windEff(),acc=tgt>P.v?.42/m:.34/m;P.v+=(tgt-P.v)*Math.min(1,dt*acc); /* heavy: builds speed slowly, coasts when the sails come in */
+  const flow=Math.min(1,.12+P.v/t.sp*1.1),wT=P.rud*.75*(1+.15*ul('rig'))*flow/Math.sqrt(m);P.w+=(wT-P.w)*Math.min(1,dt*1.4/m);P.a+=P.w*dt;
+  const tgt=P.sail*t.sp*(1+.06*ul('sl'))*windEff(),acc=tgt>P.v?.42/m:.34/m;P.v+=(tgt-P.v)*Math.min(1,dt*acc); /* heavy: builds speed slowly, coasts when the sails come in */
   P.v=Math.max(0,P.v-Math.abs(P.w)*P.v*.35*dt-SPL.ps*5*dt); /* turning scrubs speed; climbing a wave slows you, running down one speeds you up */
   P.a+=Math.sin(time*.6+P.x*.013)*.012*WK*dt; /* the waves nudge the bow about */
   const lw=WS_*P.sail*3.5*Math.sin(WA-P.a);P.x+=-Math.sin(P.a)*lw*dt;P.y+=Math.cos(P.a)*lw*dt; /* leeway: the wind pushes you a little sideways */
@@ -97,7 +108,7 @@ function update(dt){
  P.hit-=dt;
  isl.forEach(o=>{o.f=Math.min(3,o.f+dt/30);const d=Math.hypot(P.x-o.x,P.y-o.y),m=o.r+t.s*.6;
   if(d<m){P.x=o.x+(P.x-o.x)/d*m;P.y=o.y+(P.y-o.y)/d*m;if(P.v>40&&P.hit<=0){P.hp-=4;P.hit=1;msg('Ran aground! Hull damaged.')}P.v*=.3}});
- P.food-=dt/40;STV=P.food<=0;
+ P.food-=dt/40*(1-.15*ul('salt'));STV=P.food<=0;
  if(STV){P.food=0;if(M.l<=0)msg('Crew starving! Ship slowed. Fish (F) or forage (E).')}
  if(P.hp<T[P.t].hp*.25&&P.hp>T[P.t].hp*.1){P.hp-=dt*.3;if(M.l<=0)msg('Leaking! Press R to patch the hull with timber.')}
  if(P.hp<=0&&SNK<3.5){if(SNK==0)msg('Your ship is sinking!');SNK+=dt;P.v=0;P.sail=0;return}
@@ -172,10 +183,10 @@ function hs(s,k){const sh=new THREE.Shape(),q=s*k;sh.moveTo(1.9*q,0);sh.quadrati
 function ex(sh,d,y,col,hole){if(hole)sh.holes.push(hole);const ge=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:10});ge.rotateX(-Math.PI/2);const m=new THREE.Mesh(ge,gm(col,{side:2}));m.position.y=y;return m}
 /* realistic rigging: sails that belly out in the wind (curved, a little narrower at the head), wooden yards top and bottom, a topsail over each course, and a triangular jib to the bowsprit */
 function sailGeo(w,h,bel){const g=new THREE.PlaneGeometry(w,h,10,8),p=g.attributes.position;for(let i=0;i<p.count;i++){const u=p.getX(i)/(w/2),v=p.getY(i)/(h/2);p.setX(i,p.getX(i)*(1-.08*v));p.setZ(i,bel*(1-u*u)*(1-.35*v*v))}g.computeVertexNormals();return g}
-function yard(g,x,y,len){const m=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,len,6),gm(0x3a200a));m.rotation.x=1.5708;m.position.set(x,y,0);g.add(m)}
+function spar(g,x,y,len){const m=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,len,6),gm(0x3a200a));m.rotation.x=1.5708;m.position.set(x,y,0);g.add(m)}
 function mkSails(g,mx,H,w,col,list){const bel=w*.08,ch=H*.5,cy=2+H*.5,co=new THREE.Mesh(sailGeo(w,ch,bel),gm(col,{side:2}));co.rotation.y=1.5708;co.position.set(mx+.5,cy,0);co.userData={main:1,bel,h:ch};g.add(co);
- yard(g,mx+.5,cy+ch/2+.1,w*1.12);yard(g,mx+.5,cy-ch/2-.1,w*1.02);
- const tw=w*.7,th=H*.22,ty=2+H*.86,tp=new THREE.Mesh(sailGeo(tw,th,tw*.07),gm(col,{side:2}));tp.rotation.y=1.5708;tp.position.set(mx+.4,ty,0);g.add(tp);yard(g,mx+.4,ty+th/2+.1,tw*1.1);
+ spar(g,mx+.5,cy+ch/2+.1,w*1.12);spar(g,mx+.5,cy-ch/2-.1,w*1.02);
+ const tw=w*.7,th=H*.22,ty=2+H*.86,tp=new THREE.Mesh(sailGeo(tw,th,tw*.07),gm(col,{side:2}));tp.rotation.y=1.5708;tp.position.set(mx+.4,ty,0);g.add(tp);spar(g,mx+.4,ty+th/2+.1,tw*1.1);
  if(list){list.push(co);list.push(tp)}return co}
 function jib(g,a,b,c,col,bel){const ge=new THREE.BufferGeometry(),m=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,bel];ge.setAttribute('position',new THREE.Float32BufferAttribute([].concat(a,b,m,b,c,m,c,a,m),3));ge.computeVertexNormals();g.add(new THREE.Mesh(ge,gm(col,{side:2})))}
 function pirateHull(g,s,en){const hc=en?0x2a2a33:0x6b3f1c,tc=en?0x8a1a1a:0xe0a63a;
@@ -213,11 +224,11 @@ const SPL={y:0,ps:0,rs:0,ca:1,sa:0,R1:50,R2:105};
 function shipPlane(){const s=T[P.t].s,hl=s*1.6,hw=s*.7,ca=Math.cos(P.a),sa=Math.sin(P.a),wb=wv(P.x+ca*hl,P.y+sa*hl,time),wn=wv(P.x-ca*hl,P.y-sa*hl,time),wl=wv(P.x+sa*hw,P.y-ca*hw,time),wr=wv(P.x-sa*hw,P.y+ca*hw,time);
  SPL.y=(wb+wn+wl+wr)/4;SPL.ps=(wb-wn)/(2*hl);SPL.rs=(wr-wl)/(2*hw);SPL.ca=ca;SPL.sa=sa;SPL.R1=s*1.9+24;SPL.R2=SPL.R1+55}
 function person(col,hc){const g2=new THREE.Group(),b=new THREE.Mesh(new THREE.CylinderGeometry(.6,.7,2.2,8),gm(col));b.position.y=1.1;g2.add(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.55,8,6),gm(0xf0c8a0));h.position.y=2.6;g2.add(h);const t=new THREE.Mesh(new THREE.ConeGeometry(.9,.6,3),gm(hc));t.position.y=3.1;g2.add(t);return g2}
-function patch(){if(ON||cur)return;const mx=T[P.t].hp;if(P.hp>=mx)return msg('Hull is sound.');if(P.mat.t<2)return msg('Need 2 timber to patch. Salvage flotsam or forage driftwood.');P.mat.t-=2;P.hp=Math.min(mx,P.hp+15);msg('Hull patched (+15). Timber left: '+P.mat.t)}
+function patch(){if(ON||cur)return;const mx=T[P.t].hp;if(P.hp>=mx)return msg('Hull is sound.');if(P.mat.t<2)return msg('Need 2 timber to patch. Salvage flotsam or forage driftwood.');P.mat.t-=2;const hp0=15+10*ul('carp');P.hp=Math.min(mx,P.hp+hp0);msg('Hull patched (+'+hp0+'). Timber left: '+P.mat.t)}
 function fire(){if(ON||cur||time<RL)return;const s=T[P.t].s,ya=P.a+LY,w=wv(P.x,P.y,time),ox=P.x+Math.cos(ya)*s*2,oz=P.y+Math.sin(ya)*s*2,oy=w+3.5;RL=time+Math.max(.9,2.2-s*.05);
  let best=null,bd=1e9;ENM.forEach(e=>{if(e.sink)return;const d=Math.hypot(e.x-P.x,e.z-P.y),df=Math.abs(((Math.atan2(e.z-P.y,e.x-P.x)-ya+Math.PI)%6.2832+6.2832)%6.2832-Math.PI);if(d<750&&df<.45&&d<bd){bd=d;best=e}});
  let tx,tz,ty;if(best){const t=bd/240;tx=best.x+Math.cos(best.a)*best.v*t;tz=best.z+Math.sin(best.a)*best.v*t;ty=wv(tx,tz,time)+4}else{tx=ox+Math.cos(ya)*380;tz=oz+Math.sin(ya)*380;ty=oy+LP*320}
- puff(ox,oy,oz);shoot(ox,oy,oz,tx,ty,tz,0,10+Math.floor(s)+P.lv)}
+ puff(ox,oy,oz);shoot(ox,oy,oz,tx,ty,tz,0,Math.round((10+Math.floor(s)+P.lv)*(1+.25*ul('gun'))))}
 function mkEnemy(x,z){const g2=new THREE.Group(),s=10+R()*4;
  const hu=new THREE.Mesh(new THREE.BoxGeometry(s*3.2,3,s*1.4),gm(0x2a2a33));pirateHull(g2,s,1);
  const bg=new THREE.ConeGeometry(s,s*1.5,4);bg.rotateY(.785);bg.rotateZ(-1.5708);const bo=new THREE.Mesh(bg,gm(0x2a2a33));bo.scale.y=3/(1.5*s);
@@ -239,7 +250,7 @@ function fx(){const dt=Math.min(.05,Math.max(0,time-LTT));LTT=time;
   if(!ON&&Math.hypot(u.x-P.x,u.z-P.y)<26){const r=R();if(r<.4){const g1=15+Math.floor(R()*50);P.gold+=g1;msg('Salvaged flotsam: +'+g1+'g')}else if(r<.75){P.food=Math.min(fcap(),P.food+4);msg('Salvaged food: +4 rations')}else{P.mat.t+=3;msg('Salvaged timber: +3')}xp(2);splash(u.x,u.z,10);fpos(f)}});
  BAL.forEach(b=>{const u=b.userData;if(!u.on)return;b.position.x+=u.vx*dt;b.position.y+=u.vy*dt;b.position.z+=u.vz*dt;u.vy-=40*dt;u.t+=dt;const x=b.position.x,y=b.position.y,z=b.position.z,sf=wv(x,z,time);
   if(u.own==0){const e=ENM.find(q=>!q.sink&&Math.hypot(q.x-x,q.z-z)<16&&Math.abs(y-(sf+4))<10);if(e){e.hp-=u.dmg;u.on=0;b.visible=false;puff(x,y,z);msg('Direct hit! Enemy hull '+Math.max(0,Math.round(e.hp)));if(e.hp<=0){e.sink=.01;const gd=40+Math.floor(R()*80)+P.lv*10;P.gold+=gd;xp(25);msg('Pirate ship sunk! Looted '+gd+'g')}return}}
-  else if(Math.hypot(x-P.x,z-P.y)<T[P.t].s*1.8+4&&y<sf+16&&y>sf-2){P.hp-=u.dmg;u.on=0;b.visible=false;puff(x,y,z);msg('Hit by cannon fire!');return}
+  else if(Math.hypot(x-P.x,z-P.y)<T[P.t].s*1.8+4&&y<sf+16&&y>sf-2){P.hp-=u.dmg*(1-.1*ul('arm'));u.on=0;b.visible=false;puff(x,y,z);msg('Hit by cannon fire!');return}
   if(y<sf||u.t>8){if(y<sf)splash(x,z,12);u.on=0;b.visible=false}});
  SPT-=dt;if(time>40&&ENM.length<4&&SPT<=0){SPT=6;for(let n=0;n<8;n++){const an=R()*6.28,dd=900+R()*500,x=P.x+Math.cos(an)*dd,z=P.y+Math.sin(an)*dd;if(x>200&&x<WS-200&&z>200&&z<WS-200&&!isl.some(o=>Math.hypot(o.x-x,o.y-z)<o.r+160)){mkEnemy(x,z);break}}}
  const safe=ports.some(o=>Math.hypot(o.port.x-P.x,o.port.y-P.y)<340);
@@ -256,6 +267,20 @@ function mkH(G,o,ang,d,w,h,wc,rc){const g2=new THREE.Group(),x=Math.cos(ang)*o.r
  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,w*.8),gm(wc));b.position.y=h/2;g2.add(b);
  const r=new THREE.Mesh(new THREE.ConeGeometry(w*.78,h*.55,4),gm(rc));r.position.y=h+h*.27;r.rotation.y=.785;r.scale.z=.8;g2.add(r);
  const dr=new THREE.Mesh(new THREE.BoxGeometry(.4,h*.5,w*.2),gm(0x4a2e12));dr.position.set(w/2+.1,h*.25,0);g2.add(dr);G.add(g2);BLD.push({x:o.x+x,z:o.y+z,r:w*.75})}
+/* foraging spots (clutchmuffin): driftwood, coconuts, herbs and washed-up crates on every island, so you can stock up without gold. Each regrows after a while */
+const FK=[{k:'wood',n:'driftwood',m:()=>{const g2=new THREE.Group();for(let q=0;q<3;q++){const l=new THREE.Mesh(new THREE.CylinderGeometry(.45,.5,6,6),gm(0x9a7a52));l.rotation.z=1.5708;l.rotation.y=q*.9;l.position.y=.5+q*.4;g2.add(l)}return g2}},
+ {k:'nut',n:'coconuts',m:()=>{const g2=new THREE.Group();for(let q=0;q<4;q++){const c=new THREE.Mesh(new THREE.SphereGeometry(.8,8,6),gm(0x6b4423));c.position.set(Math.cos(q*1.6)*1.1,.7,Math.sin(q*1.6)*1.1);g2.add(c)}return g2}},
+ {k:'herb',n:'wild herbs',m:()=>{const g2=new THREE.Group();for(let q=0;q<5;q++){const c=new THREE.Mesh(new THREE.ConeGeometry(.5,2,5),gm(0x7ac24a));c.position.set(Math.cos(q*1.3)*1.2,1,Math.sin(q*1.3)*1.2);g2.add(c)}return g2}},
+ {k:'crate',n:'a washed-up crate',m:()=>crate(2.4)}];
+function mkForage(G,o,i,n){o.fg=[];for(let j=0;j<n;j++){const f=FK[(i+j)%FK.length],a=j*2.39+i*.7,d=f.k==='wood'||f.k==='crate'?.9:.35+(j%3)*.12,x=Math.cos(a)*o.r*d,z=Math.sin(a)*o.r*d,m=f.m(),y=f.k==='wood'||f.k==='crate'?5.2:5+o.hh*Math.max(0,1-d/.7)+(f.k==='nut'?.2:0);
+  m.position.set(x,y,z);G.add(m);o.fg.push({f,x:o.x+x,z:o.y+z,m,t:0})}}
+function forage(){const o=FT.o;if(!o||!o.fg)return false;const q=o.fg.find(g=>Math.hypot(g.x-FT.x,g.z-FT.z)<10);if(!q)return false;
+ if(q.t>time)return msg('Nothing left here yet. It comes back in '+Math.ceil(q.t-time)+'s.'),true;const k=1+.5*ul('herb'),f=q.f.k;let t='';
+ if(f==='wood'){const n=Math.round(3*k);P.mat.t+=n;t='+'+n+' timber'}else if(f==='nut'){const n=Math.min(fcap()-Math.floor(P.food),Math.round(5*k));P.food=Math.min(fcap(),P.food+5*k);t='+'+Math.max(0,n)+' rations'}
+ else if(f==='herb'){P.food=Math.min(fcap(),P.food+3*k);P.hp=Math.min(T[P.t].hp,P.hp+Math.round(4*k));t='+'+Math.round(3*k)+' rations, the crew patch up the hull a little'}
+ else{const n=Math.round(2*k);P.mat.t+=n;P.food=Math.min(fcap(),P.food+3*k);t='+'+n+' timber, +'+Math.round(3*k)+' rations'}
+ q.t=time+90;q.m.visible=false;xp(2);msg('Foraged '+q.f.n+': '+t);return true}
+function forageTick(){isl.forEach(o=>(o.fg||[]).forEach(q=>{if(!q.m.visible&&q.t<=time)q.m.visible=true}))}
 function mkN(G,o,ang,d,col,type,name,lines){const g2=new THREE.Group(),x=Math.cos(ang)*o.r*d,z=Math.sin(ang)*o.r*d;g2.position.set(x,5,z);
  const b=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.1,2.6,8),gm(col));b.position.y=1.5;g2.add(b);
  const hd=new THREE.Mesh(new THREE.SphereGeometry(.8,8,6),gm(0xf0c8a0));hd.position.y=3.5;g2.add(hd);
@@ -271,15 +296,16 @@ function ride(){if(cur)return;
   ON=0;LY=0;LP=0;msg('Rowed back aboard. W/S sail, A/D steer.');return}
  if(P.v>12){msg('Slow down to go ashore (S).');return}
  const o=isl.find(q=>Math.hypot(P.x-q.x,P.y-q.y)<q.r+110);if(!o){msg('No shore nearby. Sail close to an island and press B.');return}
- const a=Math.atan2(P.y-o.y,P.x-o.x);FT={x:o.x+Math.cos(a)*o.r*.9,z:o.y+Math.sin(a)*o.r*.9,o};ON=1;WY=a+Math.PI;LP=0;P.fl=null;msg('Ashore! WASD walk, drag to look, E talk/pick berries, B board ship.')}
+ const a=Math.atan2(P.y-o.y,P.x-o.x);FT={x:o.x+Math.cos(a)*o.r*.9,z:o.y+Math.sin(a)*o.r*.9,o};ON=1;WY=a+Math.PI;LP=0;P.fl=null;msg('Ashore! WASD walk, look with the mouse, E to talk, shop or forage (driftwood, coconuts, herbs, crates), B board ship.')}
 function onFoot(){if(cur){cur=null;yo=0;pn.style.display='none';return}
  const n=NPCS.filter(q=>Math.hypot(q.x-FT.x,q.z-FT.z)<10).sort((a,b)=>Math.hypot(a.x-FT.x,a.z-FT.z)-Math.hypot(b.x-FT.x,b.z-FT.z))[0];
  if(n){if(n.type=='trade'){cur=n.o;if(!cur.port.offer)offer(cur);render();pn.style.display='block';return}
+  if(n.type=='gen'){cur={gen:1,name:n.name};render();pn.style.display='block';return}
   if(n.type=='tavern'){if(P.gold>=10){P.gold-=10;P.food=Math.min(fcap(),P.food+8);msg(n.name+': A hot meal for 10g! +8 rations');xp(2)}else msg(n.name+': No coin, no stew.');return}
   msg(n.name+': '+n.lines[Math.floor(R()*n.lines.length)]);M.l=5.5;xp(1);return}
- const o=FT.o,bp=(o.bp||[]).find(b=>Math.hypot(b[0]-FT.x,b[1]-FT.z)<9);
+ if(forage())return;const o=FT.o,bp=(o.bp||[]).find(b=>Math.hypot(b[0]-FT.x,b[1]-FT.z)<9);
  if(bp){if(o.f<1)return msg('Picked clean. Fruit regrows over time.');o.f-=1;const k=4+Math.floor(R()*4);P.food=Math.min(fcap(),P.food+k);msg('Picked berries: +'+k+' rations');xp(2);return}
- msg('Nothing here. Find a villager (E) or a berry bush.')}
+ msg('Nothing here. Find a villager, a berry bush, driftwood, coconuts, herbs or a washed-up crate (E).')}
 const HT=(()=>{const c=document.createElement('canvas');c.width=c.height=6;const x=c.getContext('2d');x.fillStyle='#000';x.beginPath();x.arc(3,3,1.2,0,7);x.fill();return c})();
 function outline(r){r.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial&&!o.userData.ol&&!o.material.emissive.getHex()){o.castShadow=true;o.receiveShadow=true}});return;const L=[];r.traverse(o=>{if(o.isMesh&&o.material.isMeshToonMaterial&&!o.userData.ol&&o.geometry.type!='PlaneGeometry')L.push(o)});
  L.forEach(m=>{m.userData.ol=1;m.geometry.computeBoundingBox();const z=m.geometry.boundingBox.max.clone().sub(m.geometry.boundingBox.min),t=.35,q=new THREE.Mesh(m.geometry,OM);q.userData.ol=1;q.scale.set(1+2*t/Math.max(z.x,1),1+2*t/Math.max(z.y,1),1+2*t/Math.max(z.z,1));m.add(q)})}
@@ -303,15 +329,16 @@ isl.forEach((o,i)=>{const G=new THREE.Group();G.position.set(o.x,0,o.y);
   for(let k=0;k<6;k++){const fw=new THREE.Group();fw.position.y=10.5;fw.rotation.y=k*1.047;const fr2=new THREE.Mesh(new THREE.ConeGeometry(1.7,9,4),gm(0x3cae4a));fr2.position.x=3.2;fr2.rotation.z=-1.9;fr2.scale.z=.4;fw.add(fr2);F.add(fw)}G.add(F)}
  for(let j=0;j<3;j++){const a=j*2.2+i,rk=new THREE.Mesh(new THREE.DodecahedronGeometry(2+fr(j*.7+i)*3),gm(0x7d8794));rk.position.set(Math.cos(a)*o.r*1.0,4.5,Math.sin(a)*o.r*1.0);rk.scale.y=.7;G.add(rk)}
  const fm=new THREE.Mesh(new THREE.RingGeometry(o.r*1.0,o.r*1.1,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55}));
- o.hh=hh;o.bp=[];const bb=new THREE.Group();for(let j=0;j<3;j++){const a=j*2.1+i*1.3,d=.5,by=5+hh*(1-d/.7)+1.5,bx=Math.cos(a)*o.r*d,bz=Math.sin(a)*o.r*d,bu=new THREE.Mesh(new THREE.SphereGeometry(3,8,6),gm(0x2f8a3a));bu.position.set(bx,by,bz);G.add(bu);o.bp.push([o.x+bx,o.y+bz]);for(let q=0;q<5;q++){const be=new THREE.Mesh(new THREE.SphereGeometry(.55,6,5),gm(0xe0412f));be.position.set(bx+Math.cos(q*1.3)*2.4,by+Math.sin(q*2.1)*1.2+.6,bz+Math.sin(q*1.3)*2.4);bb.add(be)}}G.add(bb);o.bb=bb;
+ o.hh=hh;mkForage(G,o,i,o.port?4:8);o.bp=[];const bb=new THREE.Group();for(let j=0;j<3;j++){const a=j*2.1+i*1.3,d=.5,by=5+hh*(1-d/.7)+1.5,bx=Math.cos(a)*o.r*d,bz=Math.sin(a)*o.r*d,bu=new THREE.Mesh(new THREE.SphereGeometry(3,8,6),gm(0x2f8a3a));bu.position.set(bx,by,bz);G.add(bu);o.bp.push([o.x+bx,o.y+bz]);for(let q=0;q<5;q++){const be=new THREE.Mesh(new THREE.SphereGeometry(.55,6,5),gm(0xe0412f));be.position.set(bx+Math.cos(q*1.3)*2.4,by+Math.sin(q*2.1)*1.2+.6,bz+Math.sin(q*1.3)*2.4);bb.add(be)}}G.add(bb);o.bb=bb;
  const sc0=200/o.r+.4,L0=['Rum from Skull Bay sells dear here.','Mind the reefs, and never sail straight into the wind.','Silk and spice fetch the best prices.','The harbour master pays well for honest cargo.','Fish bite best when the ship sits still.'];
- if(o.port){const pa=o.port.a,cs=[0xc9473a,0xe8d3a0,0x6fa8c9,0xd9a441,0xb06a8a],rs2=[0x8e2a20,0x7a4a22,0x3a6d9a,0x6b3a1a],nh=Math.min(10,4+Math.floor(o.r/40));
+ if(o.port){const pa=o.port.a,cs=[0xc9473a,0xe8d3a0,0x6fa8c9,0xd9a441,0xb06a8a],rs2=[0x8e2a20,0x7a4a22,0x3a6d9a,0x6b3a1a],nh=Math.min(18,6+Math.floor(o.r/35)); /* clutchmuffin: towns are proper cities now */
   for(let j=0;j<nh;j++)mkH(G,o,pa+(j%2?1:-1)*(.1+(1+Math.floor(j/2))*.14)*sc0,.82+(j%3)*.03,16+j%3*4,9+j%2*3,cs[j%5],rs2[j%4]);
   mkH(G,o,pa+.34*sc0,.78,28,15,0x7a4a22,0x3a200a);
   mkN(G,o,pa+.05*sc0,.9,0x2f6aa8,'trade','Harbour Master',L0);mkN(G,o,pa+.3*sc0,.9,0xb8341f,'tavern','Tavern Keeper',L0);
-  mkN(G,o,pa-.2*sc0,.9,0x6a8f3a,'talk','Villager',L0);mkN(G,o,pa-.45*sc0,.9,0x8a5aa8,'talk','Fishwife',L0);mkN(G,o,pa+.55*sc0,.9,0xd9a441,'talk','Sailor',L0);
+  mkN(G,o,pa-.2*sc0,.9,0x6a8f3a,'talk','Villager',L0);mkN(G,o,pa-.45*sc0,.9,0x8a5aa8,'talk','Fishwife',L0);mkN(G,o,pa+.55*sc0,.9,0xd9a441,'talk','Sailor',L0);mkN(G,o,pa-.65*sc0,.86,0x3a8a7a,'trade','Shopkeeper',L0);mkN(G,o,pa+.75*sc0,.86,0xc08a2a,'trade',UP[o.port.up].n,L0);
+  for(let j=0;j<8;j++)mkH(G,o,pa+(j%2?1:-1)*(.2+Math.floor(j/2)*.16)*sc0,.62+(j%3)*.04,14+j%3*3,8+j%2*3,cs[(j+2)%5],rs2[(j+1)%4]); /* a second ring of houses further inland */
   for(let j=0;j<6;j++){const an=pa+(j-2.5)*.16*sc0,lp=new THREE.Group(),po=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,6,6),gm(0x2a2a2e)),lb=new THREE.Mesh(new THREE.SphereGeometry(.7,8,6),gm(0xffc34d,{emissive:0xffa11f}));po.position.y=3;lb.position.y=6.4;lp.add(po);lp.add(lb);lp.position.set(Math.cos(an)*o.r*.87,5,Math.sin(an)*o.r*.87);G.add(lp)}}
- else if(i%2){const a2=i*1.1;for(let j=0;j<3;j++)mkH(G,o,a2+j*.45,.82,10,6,0xb89a5a,0x8a6a2a);
+ else{const a2=i*1.1;for(let j=0;j<5;j++)mkH(G,o,a2+j*.3,.82,10+j%2*3,6+j%2*2,0xb89a5a,0x8a6a2a);mkN(G,o,a2+.38,.9,0x3a8a7a,'gen','Village trader',['Rations and timber, fair prices.']);
   const fi=new THREE.Mesh(new THREE.ConeGeometry(1.2,3,6),gm(0xff8a1f,{emissive:0xff6a00}));fi.position.set(Math.cos(a2+.2)*o.r*.78,6.5,Math.sin(a2+.2)*o.r*.78);G.add(fi);
   mkN(G,o,a2+.22,.83,0x7a6a4a,'talk','Castaway',['Ye can eat the berries, friend. Press E near a bush.','Ships stop here for water, but none for me.','Beware the reefs.'])}
  if(o.port&&i%3==0){const lh=new THREE.Group(),tw=new THREE.Mesh(new THREE.CylinderGeometry(3,4.5,26,10),gm(0xf4f0e6)),bd=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.9,6,10),gm(0xd9302a)),lm=new THREE.Mesh(new THREE.SphereGeometry(2.6,10,8),gm(0xffe27a,{emissive:0xffcc33})),rf=new THREE.Mesh(new THREE.ConeGeometry(4,4,10),gm(0x7a2a20));tw.position.y=13;bd.position.y=14;lm.position.y=28;rf.position.y=32;[tw,bd,lm,rf].forEach(m=>lh.add(m));lh.position.set(o.r*.2,5+hh*.75,0);G.add(lh)}
@@ -336,7 +363,7 @@ for(let i=0;i<7;i++){const b=new THREE.Group(),m=new THREE.MeshBasicMaterial({co
 for(let i=0;i<160;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.6,6,5),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true}));m.visible=false;m.userData={on:0};PT.push(m);sc3.add(m)}
 for(let i=0;i<20;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(1.1,8,6),new THREE.MeshBasicMaterial({color:0x111111}));m.visible=false;m.userData={on:0};BAL.push(m);sc3.add(m)}
 FSH.m=new THREE.Group();{const bd=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),gm(0xff8a2a));bd.scale.set(1.8,.8,.7);const tl=new THREE.Mesh(new THREE.ConeGeometry(.9,1.8,4),gm(0xff8a2a));tl.rotation.z=1.5708;tl.position.x=-2.6;FSH.m.add(bd);FSH.m.add(tl)}FSH.m.visible=false;sc3.add(FSH.m);
-for(let i=0;i<40;i++){const f=new THREE.Group(),b=R()<.5?barrel(1.6,3):crate(3.4);f.add(b);f.userData={};fpos(f);FLT.push(f);sc3.add(f)}
+for(let i=0;i<90;i++){const f=new THREE.Group(),b=R()<.5?barrel(1.6,3):crate(3.4);f.add(b);f.userData={};fpos(f);FLT.push(f);sc3.add(f)}
 {const rp=new Float32Array(3000);for(let i=0;i<500;i++){RX[i]=(R()-.5)*160;RY[i]=R()*100-30;RZ[i]=(R()-.5)*160}const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(rp,3));RN=new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0xcfe3f5,transparent:true,opacity:.4}));RN.frustumCulled=false;RN.visible=false;sc3.add(RN)}
 outline(sc3);
 const SH=new THREE.Group();sc3.add(SH);let shT=-1,sails=[];
