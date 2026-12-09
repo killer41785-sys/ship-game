@@ -287,10 +287,10 @@ function mkN(G,o,ang,d,col,type,name,lines){const g2=new THREE.Group(),x=Math.co
  const ht=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.2,.5,8),gm(0x222222));ht.position.y=4.1;g2.add(ht);G.add(g2);NPCS.push({m:g2,x:o.x+x,z:o.y+z,type,name,lines,o})}
 /* island terrain (it2: "shouldn't be just a mountain"): several rounded hills of different sizes, with valleys between them, rising from a flat
    sandy shore. Height in local coords; the shore (outside 72% of the radius) stays flat at 5 for the towns and beaches */
-function hills(o,i){let q=o.x*.013+o.y*.007+i;const rn=()=>{q=(q*9301+49297)%233280;return q/233280},n=5+Math.floor(rn()*3),top=14+o.r*.16;o.hl=[];
- for(let j=0;j<n;j++){const a=j*2.4+rn()*1.2,d=(.12+rn()*.38)*o.r;o.hl.push({x:Math.cos(a)*d,z:Math.sin(a)*d,h:top*(.4+rn()*.6)*(j<2?1.25:1),s:o.r*(.09+rn()*.1)})}} /* several separate hills spread over the island, none towering over the rest */
+function hills(o,i){let q=o.x*.013+o.y*.007+i;const rn=()=>{q=(q*9301+49297)%233280;return q/233280},n=5+Math.floor(rn()*3),top=6+o.r*.05;o.hl=[];
+ for(let j=0;j<n;j++){const a=j*2.4+rn()*1.2,d=(.12+rn()*.38)*o.r;o.hl.push({x:Math.cos(a)*d,z:Math.sin(a)*d,h:top*(.5+rn()*.5)*(j<2?1.2:1),s:o.r*(.16+rn()*.12)})}} /* several separate hills spread over the island, none towering over the rest */
 function hgt(o,x,z){const d=Math.hypot(x,z)/o.r;if(d>=.72)return 5;let h=0;for(const k of o.hl)h+=k.h*Math.exp(-((x-k.x)**2+(z-k.z)**2)/(k.s*k.s));
- const f=d<.5?1:1-(d-.5)/.22,m=f*f*(3-2*f);h=Math.min(h,o.r*.4);return 5+h*m+(d<.68?Math.sin(x*.09)*Math.sin(z*.08)*.8*m:0)}
+ const f=d<.5?1:1-(d-.5)/.22,m=f*f*(3-2*f);h=Math.min(h,8+o.r*.06);return 5+h*m+(d<.68?Math.sin(x*.09)*Math.sin(z*.08)*.8*m:0)}
 function ground(x,z){const o=FT.o;return hgt(o,x-o.x,z-o.y)}
 function walk(dt){const o=FT.o,sp=(K.shift?46:26)*dt,fw=((K.w||K.arrowup)?1:0)-((K.s||K.arrowdown)?1:0),sd2=(K.d?1:0)-(K.a?1:0);WY+=((K.arrowright?1:0)-(K.arrowleft?1:0))*1.8*dt;
  let nx=FT.x+(Math.cos(WY)*fw-Math.sin(WY)*sd2)*sp,nz=FT.z+(Math.sin(WY)*fw+Math.cos(WY)*sd2)*sp;
@@ -329,7 +329,7 @@ isl.forEach((o,i)=>{const G=new THREE.Group();G.position.set(o.x,0,o.y);
   const ge=new THREE.ExtrudeGeometry(sh,{depth:8,bevelEnabled:true,bevelThickness:1.5,bevelSize:o.r*.04,bevelSegments:2,curveSegments:4});ge.rotateX(-Math.PI/2);const sa=new THREE.Mesh(ge,gm(0xf0dfa8));sa.position.y=-3;G.add(sa)} /* an uneven coastline that slopes into the sea */
  hills(o,i);let hh=0;{const N=56,ge=new THREE.PlaneGeometry(o.r*1.5,o.r*1.5,N,N);ge.rotateX(-Math.PI/2);const ps=ge.attributes.position,cc=new Float32Array(ps.count*3);
   for(let v=0;v<ps.count;v++){const x=ps.getX(v),z=ps.getZ(v),d=Math.hypot(x,z)/o.r,y=d>=.73?4.2:hgt(o,x,z);ps.setY(v,y);hh=Math.max(hh,y-5);
-   const e=y-5,t=Math.min(1,e/(18+o.r*.22)),c=e<.6?[.86,.8,.6]:t>.72?[.55,.55,.52]:t>.5?[.42,.55,.3]:[.3+.08*Math.sin(x*.05+z*.03),.55,.26];cc.set(c,v*3)}
+   const e=y-5,t=Math.min(1,e/(8+o.r*.07)),c=e<.6?[.86,.8,.6]:t>.72?[.55,.55,.52]:t>.5?[.42,.55,.3]:[.3+.08*Math.sin(x*.05+z*.03),.55,.26];cc.set(c,v*3)}
   ge.setAttribute('color',new THREE.BufferAttribute(cc,3));ge.computeVertexNormals();const tm=new THREE.Mesh(ge,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,flatShading:true}));G.add(tm)}
  /* boulders on the high ground */
  for(let j=0;j<Math.floor(o.r/60);j++){const a=j*1.7+i,d=(.1+fr(j*.53+i)*.5)*o.r,x=Math.cos(a)*d,z=Math.sin(a)*d,rk=new THREE.Mesh(new THREE.DodecahedronGeometry(2.5+fr(j+i*.3)*4),gm(0x8a8a84));rk.position.set(x,hgt(o,x,z)+.5,z);rk.scale.y=.7;G.add(rk)}
